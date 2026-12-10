@@ -1,0 +1,71 @@
+using UnityEngine;
+
+[RequireComponent(typeof(Rigidbody))]
+public class ArcadeCar : MonoBehaviour
+{
+    public MonoBehaviour driver;
+    public WheelCollider[] front, rear;
+    public float torque = 650, brake = 2200, handbrake = 4000, steerAngle = 30;
+    public float forwardLimit = 32, reverseLimit = 10;
+    public Vector3 centerOfMass = new(0, -.16f, 0);
+    Rigidbody body;
+    IDriver input;
+    Pose spawn;
+
+    void Awake()
+    {
+        body = GetComponent<Rigidbody>();
+        body.centerOfMass = centerOfMass;
+        spawn = new Pose(body.position, body.rotation);
+        input = driver as IDriver;
+        if (input == null) enabled = false;
+    }
+
+    void Update()
+    {
+        if (!input.ResetPressed) return;
+        body.position = spawn.position;
+        body.rotation = spawn.rotation;
+        body.linearVelocity = body.angularVelocity = Vector3.zero;
+        foreach (var wheel in GetComponentsInChildren<WheelCollider>())
+        {
+            wheel.motorTorque = wheel.brakeTorque = wheel.steerAngle = 0;
+            wheel.rotationSpeed = 0;
+        }
+    }
+
+    void FixedUpdate() => Drive(input.Pedal, input.Steering, input.Handbrake);
+
+    public void Drive(float pedal, float steering, bool parking)
+    {
+        float speed = Vector3.Dot(GetComponent<Rigidbody>().linearVelocity, transform.forward);
+        bool stopping = speed * pedal < -.5f;
+        bool limited = pedal > 0 ? speed >= forwardLimit : speed <= -reverseLimit;
+        float power = stopping || limited || parking ? 0 : pedal * torque;
+        foreach (var wheel in front)
+        {
+            wheel.steerAngle = steering * steerAngle;
+            wheel.brakeTorque = stopping ? brake : 0;
+        }
+        foreach (var wheel in rear)
+        {
+            wheel.motorTorque = power;
+            wheel.brakeTorque = parking ? handbrake : stopping ? brake : 0;
+        }
+    }
+
+    void LateUpdate()
+    {
+        Sync(front);
+        Sync(rear);
+    }
+
+    static void Sync(WheelCollider[] wheels)
+    {
+        foreach (var wheel in wheels)
+        {
+            wheel.GetWorldPose(out var position, out var rotation);
+            wheel.transform.GetChild(0).SetPositionAndRotation(position, rotation * Quaternion.Euler(0,0,90));
+        }
+    }
+}
