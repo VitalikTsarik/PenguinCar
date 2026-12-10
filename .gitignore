@@ -1,0 +1,32 @@
+# Unity-generated data and local editor state
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emory[Cc]aptures/
+/[Rr]ecordings/
+
+# Local build output and crash reports
+/[Bb]uild/
+/[Bb]uilds/
+/[Ee]xported[Oo]bj/
+/[Ss]ysinfo.txt
+/mono_crash.*
+
+# Generated IDE files and caches
+/.vs/
+/.idea/
+/.gradle/
+/*.csproj
+/*.sln
+/*.slnx
+/*.suo
+/*.user
+/*.userprefs
+/*.pidb
+
+# OS metadata
+.DS_Store
+Thumbs.db
+Desktop.ini
