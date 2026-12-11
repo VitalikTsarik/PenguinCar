@@ -1,11 +1,14 @@
 {
   "dependencies": {
+    "com.firstgeargames.fishnet": "https://github.com/FirstGearGames/FishNet.git?path=Assets/FishNet#feab0ac48b503dda6db6b9bdebf5161f46850825",
     "com.unity.collab-proxy": "2.15.0",
     "com.unity.ide.rider": "3.0.40",
     "com.unity.ide.visualstudio": "2.0.29",
     "com.unity.inputsystem": "6.7.0",
     "com.unity.pipeline": "1.1.0",
     "com.unity.render-pipelines.universal": "17.7.0",
+    "com.unity.services.multiplayer": "2.5.1",
+    "com.unity.transport": "2.7.4",
     "com.unity.ugui": "2.7.0",
     "com.unity.modules.accessibility": "1.0.0",
     "com.unity.modules.adaptiveperformance": "1.0.0",

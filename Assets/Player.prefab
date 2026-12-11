@@ -194,6 +194,8 @@ GameObject:
   - component: {fileID: 2659779821303002322}
   - component: {fileID: 4588869163127464961}
   - component: {fileID: 796921008837356600}
+  - component: {fileID: 7931880499549646709}
+  - component: {fileID: 428806660127563123}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -263,9 +265,10 @@ MonoBehaviour:
   eyeHeight: 0.38
   stepHeight: 0.06
   speed: 1.6
-  jumpHeight: 0.18
+  jumpHeight: 0.5
   sensitivity: 0.12
   gravity: 9.81
+  useMovingFrames: 0
 --- !u!114 &796921008837356600
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -278,3 +281,29 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 947af5ec2a5940d4799d4079171553f5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::KeyboardWalker
+--- !u!114 &7931880499549646709
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8814540604069858171}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 874ba1c1f3a04fc28f89d1eb12f243ec, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerInteractor
+  eyes: {fileID: 1859945282133745991}
+  reach: 0.36
+--- !u!114 &428806660127563123
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8814540604069858171}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f45830503de74538be84f65acaee2a52, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::KeyboardInteractor

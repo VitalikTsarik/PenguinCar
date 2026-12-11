@@ -23,7 +23,12 @@ public class ArcadeCar : MonoBehaviour
 
     void Update()
     {
-        if (!input.ResetPressed) return;
+        if (driver && driver.isActiveAndEnabled && input.ResetPressed) ResetVehicle();
+    }
+
+    public void ResetVehicle()
+    {
+        if (driver) input?.OnVehicleReset();
         body.position = spawn.position;
         body.rotation = spawn.rotation;
         body.linearVelocity = body.angularVelocity = Vector3.zero;
@@ -34,23 +39,31 @@ public class ArcadeCar : MonoBehaviour
         }
     }
 
-    void FixedUpdate() => Drive(input.Pedal, input.Steering, input.Handbrake);
-
-    public void Drive(float pedal, float steering, bool parking)
+    void FixedUpdate()
     {
-        float speed = Vector3.Dot(GetComponent<Rigidbody>().linearVelocity, transform.forward);
-        bool stopping = speed * pedal < -.5f;
+        if (driver && driver.isActiveAndEnabled)
+            Drive(input.Accelerator, input.Reverse, input.Brake, input.Steering, input.Handbrake);
+        else
+            Drive(0, 0, 0, 0, false);
+    }
+
+    public void Drive(float accelerator, float reverse, float serviceBrake, float steering, bool parking)
+    {
+        float speed = Vector3.Dot(body.linearVelocity, body.rotation * Vector3.forward);
+        float pedal = Mathf.Clamp01(accelerator) - Mathf.Clamp01(reverse);
+        // Opposite drive input brakes first. The independent brake can hold at rest.
+        float braking = speed * pedal < -.5f ? 1 : Mathf.Clamp01(serviceBrake);
         bool limited = pedal > 0 ? speed >= forwardLimit : speed <= -reverseLimit;
-        float power = stopping || limited || parking ? 0 : pedal * torque;
+        float power = braking > 0 || limited || parking ? 0 : pedal * torque;
         foreach (var wheel in front)
         {
-            wheel.steerAngle = steering * steerAngle;
-            wheel.brakeTorque = stopping ? brake : 0;
+            wheel.steerAngle = Mathf.Clamp(steering, -1, 1) * steerAngle;
+            wheel.brakeTorque = braking * brake;
         }
         foreach (var wheel in rear)
         {
             wheel.motorTorque = power;
-            wheel.brakeTorque = parking ? handbrake : stopping ? brake : 0;
+            wheel.brakeTorque = parking ? handbrake : braking * brake;
         }
     }
 
