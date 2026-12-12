@@ -129,8 +129,10 @@ public sealed class DistributedDriveChecks
             Use(wheel, Kind.Steering, .18f, j == 0);
             Use(gas, Kind.Accelerator);
             wheel.Move(Vector2.right, jump: true);
+            bool belowLimit = Vector3.Dot(body.linearVelocity, body.rotation * Vector3.forward) < car.forwardLimit;
             yield return j;
-            Check(car.rear[0].motorTorque > 0, "No power");
+            Check(belowLimit ? car.rear[0].motorTorque > 0 : car.rear[0].motorTorque == 0,
+                "Incorrect drive torque at speed limit");
             Check(Vector3.Distance(steeringFoot, wheel.Foot) < .01f, "Wheel operator moved while steering");
         }
         wheel.Move(Vector2.zero);

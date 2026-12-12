@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 [RequireComponent(typeof(Rigidbody))]
@@ -11,6 +12,7 @@ public class ArcadeCar : MonoBehaviour
     Rigidbody body;
     IDriver input;
     Pose spawn;
+    readonly List<(WheelCollider wheel, Transform sidewall)> tireSidewalls = new();
 
     void Awake()
     {
@@ -19,6 +21,8 @@ public class ArcadeCar : MonoBehaviour
         spawn = new Pose(body.position, body.rotation);
         input = driver as IDriver;
         if (input == null) enabled = false;
+        AddTireSidewalls(front);
+        AddTireSidewalls(rear);
     }
 
     void Update()
@@ -32,6 +36,7 @@ public class ArcadeCar : MonoBehaviour
         body.position = spawn.position;
         body.rotation = spawn.rotation;
         body.linearVelocity = body.angularVelocity = Vector3.zero;
+        if (TryGetComponent(out MovingReferenceFrame frame)) frame.ResetMotion();
         foreach (var wheel in GetComponentsInChildren<WheelCollider>())
         {
             wheel.motorTorque = wheel.brakeTorque = wheel.steerAngle = 0;
@@ -45,6 +50,47 @@ public class ArcadeCar : MonoBehaviour
             Drive(input.Accelerator, input.Reverse, input.Brake, input.Steering, input.Handbrake);
         else
             Drive(0, 0, 0, 0, false);
+        PositionTireSidewalls();
+    }
+
+    void AddTireSidewalls(WheelCollider[] wheels)
+    {
+        foreach (var wheel in wheels)
+        {
+            var existing = wheel.transform.Find("Tire sidewall");
+            if (existing)
+            {
+                tireSidewalls.Add((wheel, existing));
+                continue;
+            }
+
+            Transform tire = wheel.transform.GetChild(0);
+            if (!tire.TryGetComponent(out MeshFilter mesh) || !mesh.sharedMesh) continue;
+
+            var sidewall = new GameObject("Tire sidewall") { layer = wheel.gameObject.layer };
+            sidewall.transform.SetParent(wheel.transform, false);
+            sidewall.transform.localPosition = tire.localPosition;
+            // The tire mesh is a cylinder whose local Y axis becomes the axle.
+            float width = mesh.sharedMesh.bounds.size.y * Mathf.Abs(tire.localScale.y);
+            float radius = wheel.radius;
+            sidewall.AddComponent<BoxCollider>().size = new Vector3(width, 1.26f * radius, 1.54f * radius);
+            // Follow the tread contour near the ground while leaving its road contact to the suspension.
+            var lowerTread = sidewall.AddComponent<BoxCollider>();
+            lowerTread.center = Vector3.down * (.685f * radius);
+            lowerTread.size = new Vector3(width, .27f * radius, 1.14f * radius);
+            tireSidewalls.Add((wheel, sidewall.transform));
+        }
+    }
+
+    void PositionTireSidewalls()
+    {
+        foreach (var (wheel, sidewall) in tireSidewalls)
+        {
+            wheel.GetWorldPose(out var center, out _);
+            Vector3 local = wheel.center;
+            local.y = wheel.transform.InverseTransformPoint(center).y;
+            sidewall.SetLocalPositionAndRotation(local, Quaternion.AngleAxis(wheel.steerAngle, Vector3.up));
+        }
     }
 
     public void Drive(float accelerator, float reverse, float serviceBrake, float steering, bool parking)

@@ -43,6 +43,8 @@ Vehicles must have human-sized interiors and controls. Use the following dimensi
 
 The 0.45 m character can jump 0.50 m. From the centre aisle, move alongside the driver's cushion and jump left to clear its 0.40 m height. Use the gap behind the passenger seat to exit on the right. Jump back over the low sill to board.
 
+The roof stops a jump from inside the cabin. The moving car pushes a player it contacts outside and yields when an obstacle leaves the player no room to move. Solid obstacles slow or deflect the car on impact.
+
 F7 switches between sandbox driving and physical controls. Switch while stopped to explore the cabin. In physical mode the car can coast. F6 selects which sandbox driver resumes when leaving physical mode.
 
 Stand in the cabin and aim at the steering wheel within 0.36 m of the eyes. Press E to grip it and use A/D to steer left or right. The operator stays planted at their current spot in the cabin and can still look around. Press E again to center the wheel and resume walking and jumping.
@@ -58,5 +60,7 @@ The [distributed controls checklist](milestones/06-distributed-controls.md) expl
 ## Online course
 
 The car can drive as soon as a player steps onto the accelerator. Drive through five marked gates in order. Accelerate along the straight, brake for the right turn, line up for the narrow passage, cross the ramp, and steer around the slalom blocks to the chequered finish. The HUD shows the next gate and confirms completion when the car crosses the finish in the driving direction. There is room beyond it to brake.
+
+Gate posts, bases, and the finish beam are solid obstacles for the car and players.
 
 The host can press **R** at any point to return everyone to the boarding bay and prepare another attempt. Joining during a run puts the new player at the boarding bay. Reset to regroup there if the car has already left.

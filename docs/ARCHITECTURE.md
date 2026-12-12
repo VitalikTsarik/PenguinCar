@@ -18,13 +18,17 @@
 | `MovingReferenceFrame` | Exposes a support Rigidbody's simulation pose, rendered pose, and velocity at a world-space point. Resolves the moving frame through the support collider's attached Rigidbody. |
 | `ChaseCamera` | Follows the driving sandbox car in `LateUpdate`, using the car's yaw to rotate the chase offset. |
 
+## Vehicle collisions
+
+WheelColliders provide suspension and tyre forces. Solid compound colliders cover the vehicle body, including the bumpers and fenders, and leave the passenger opening clear. Two box colliders per tyre follow suspension travel and steering and make contact with obstacles that miss the wheel's ground ray. Their lower edge clears the road during ordinary suspension travel. The vehicle uses Continuous Dynamic collision detection. In testing, speculative contacts at ramp seams could lift and roll the car. The exterior contact material gives impacts a small rebound while the Rigidbody solver controls the loss of speed and deflection.
+
 ## Moving cabin
 
-The standard walker moves in `Update`. When `useMovingFrames` is enabled, it samples input in `Update` and moves in `FixedUpdate`. Ground contact with a collider attached to a Rigidbody that carries an active `MovingReferenceFrame` lets the unparented walker store its foot position relative to the cabin. Each physics step places that foot position in the cabin's latest simulation pose before sweeping the character. Jumping or walking off the support carries the Rigidbody's point velocity into the airborne motion.
+The standard walker moves in `Update`. When `useMovingFrames` is enabled, it samples input in `Update` and moves in `FixedUpdate`. Ground contact with a collider attached to a Rigidbody that carries an active `MovingReferenceFrame` lets the unparented walker store its foot position relative to the cabin. Each physics step sweeps the cabin's carry displacement against other obstacles before stepping the character. Jumping or walking off the support carries the Rigidbody's point velocity into the airborne motion.
 
-Moving-frame walkers disable incoming `CharacterController` collisions with rigidbodies. The movement sweeps still check the cabin floor, seats, and walls. This prevents the physics solver from applying an impulse to the car when the capsule overlaps the moving cabin.
+After each physics step, moving-frame walkers sweep relative to any moving cabin that isn't supporting them. They use the cabin's motion during that step to detect bodywork moving into the capsule and push the player clear. An overlap check also catches contacts that already intersect when the sweep starts. When another solid clips the push, the car backs out of the remaining overlap and cancels its closing speed at the contact point. The regular movement sweep handles player-driven contacts with the cabin, including ceiling hits. Car resets clear the previous pose used for sweeps.
 
-In `LateUpdate`, the walker interpolates the eye position from the last two physics samples. While grounded in a moving frame, it converts the interpolated cabin-local position through the cabin's rendered pose. On a frame change it resets the interpolation endpoints so positions from different coordinate systems are never blended together.
+In `LateUpdate`, the walker interpolates the eyes and visible penguin from the same two physics samples. While grounded in a moving frame, it converts the interpolated cabin-local position through the cabin's rendered pose. On a frame change it resets the interpolation endpoints to avoid blending positions from different coordinate systems.
 
 ## Physical controls
 

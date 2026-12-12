@@ -590,7 +590,7 @@ Rigidbody:
   m_IsKinematic: 0
   m_Interpolate: 1
   m_Constraints: 0
-  m_CollisionDetection: 0
+  m_CollisionDetection: 2
 --- !u!4 &187838426
 Transform:
   m_ObjectHideFlags: 0
@@ -904,7 +904,7 @@ BoxCollider:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 612978455}
-  m_Material: {fileID: 0}
+  m_Material: {fileID: 13400000, guid: fb734e62d176a5b40b4613f14b7cec01, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -2102,7 +2102,7 @@ BoxCollider:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1708765618}
-  m_Material: {fileID: 0}
+  m_Material: {fileID: 13400000, guid: fb734e62d176a5b40b4613f14b7cec01, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0
