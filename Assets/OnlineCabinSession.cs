@@ -53,6 +53,7 @@ public sealed class OnlineCabinSession : MonoBehaviour
     float connectionDeadline;
     OnlineLobbyView lobby;
     OnlineLobbyBackdrop backdrop;
+    PenguinPreferences preferences;
 
     void Start()
     {
@@ -61,10 +62,13 @@ public sealed class OnlineCabinSession : MonoBehaviour
         car = driver.GetComponent<ArcadeCar>();
         body = car.GetComponent<Rigidbody>();
         cabin = car.GetComponent<MovingReferenceFrame>();
+        network.ServerManager.SetFrameRate(0);
+        network.ClientManager.SetFrameRate(0);
+        preferences = new PenguinPreferences(transform);
         #if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
-        lobby = new OnlineLobbyView(Host, Join, HostOnline, JoinOnline, Leave, Resume, PenguinDevelopment.Enabled);
+        lobby = new OnlineLobbyView(Host, Join, HostOnline, JoinOnline, Leave, Resume, PenguinDevelopment.Enabled, preferences);
         #else
-        lobby = new OnlineLobbyView(null, null, HostOnline, JoinOnline, Leave, Resume, false);
+        lobby = new OnlineLobbyView(null, null, HostOnline, JoinOnline, Leave, Resume, false, preferences);
         #endif
         backdrop = OnlineLobbyBackdrop.Create(car.transform);
         foreach (var control in car.GetComponentsInChildren<PhysicalVehicleControl>())
@@ -377,7 +381,7 @@ public sealed class OnlineCabinSession : MonoBehaviour
         input.Suspended = !play;
         if (play)
         {
-            Vector2 look = (mouse?.delta.ReadValue() ?? Vector2.zero) * template.sensitivity;
+            Vector2 look = preferences.ScaleLook(mouse?.delta.ReadValue() ?? Vector2.zero, template.sensitivity);
             if (hosting)
                 actors[id].Walker.ApplyLook(look);
             else
@@ -555,6 +559,7 @@ public sealed class OnlineCabinSession : MonoBehaviour
     void OnDestroy()
     {
         lobby?.Dispose();
+        preferences?.Dispose();
         if (backdrop) Destroy(backdrop.gameObject);
         if (!network) return;
         network.ServerManager.OnAuthenticationResult -= Authenticated;

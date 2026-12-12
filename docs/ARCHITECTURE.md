@@ -60,6 +60,8 @@ The shared player prefab has a render-only penguin model rooted at the character
 
 `OnlineLobbyView` handles layout, keyboard focus and lobby actions. `OnlineCabinSession` owns the connection state and switches the lobby camera off when the player view is ready. The camera frames the scene car while the game waits for a connection.
 
+The lobby and pause menu share a Settings screen. `PenguinPreferences` saves local display, graphics, audio and mouse preferences in PlayerPrefs. It owns the frame-rate policy, so FishNet leaves the application's frame cap to that policy. The lower graphics presets adjust a runtime URP copy and a scene volume, with High using the saved project assets. Mouse preferences scale the local look input before it enters the host or guest camera path.
+
 ### Online course state
 
 `CabinCourse` stores the scene's boarding spots and ordered gate planes. The host samples the car's simulation position each physics tick from spawn and checks the segment against the next gate in the forward direction. Each snapshot carries the number of gates cleared. The HUD uses that count to show the next gate or course completion for everyone, including guests who join during a run.

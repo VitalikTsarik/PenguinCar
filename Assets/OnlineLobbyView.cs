@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Threading.Tasks;
 using UnityEngine;
 
-internal sealed class OnlineLobbyView : IDisposable
+internal sealed partial class OnlineLobbyView : IDisposable
 {
     const string CodeField = "LobbyJoinCode";
     const string HostOnlineButton = "LobbyHostOnline";
@@ -20,6 +20,7 @@ internal sealed class OnlineLobbyView : IDisposable
     readonly Func<string, Task> joinOnline;
     readonly Action leave;
     readonly Action resume;
+    readonly PenguinPreferences preferences;
 
     string code = "";
     string copiedCode;
@@ -49,12 +50,14 @@ internal sealed class OnlineLobbyView : IDisposable
 #endif
 
     public OnlineLobbyView(Func<ushort, bool> hostDirect, Func<string, ushort, bool> joinDirect,
-        Func<Task> hostOnline, Func<string, Task> joinOnline, Action leave, Action resume, bool allowDirect)
+        Func<Task> hostOnline, Func<string, Task> joinOnline, Action leave, Action resume, bool allowDirect,
+        PenguinPreferences preferences)
     {
         this.hostOnline = hostOnline;
         this.joinOnline = joinOnline;
         this.leave = leave;
         this.resume = resume;
+        this.preferences = preferences;
 #if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
         this.hostDirect = hostDirect;
         this.joinDirect = joinDirect;
@@ -97,6 +100,11 @@ internal sealed class OnlineLobbyView : IDisposable
         float screenWidth = Screen.width / scale;
         float screenHeight = Screen.height / scale;
         if (screenWidth < 230 || screenHeight < 110) return;
+        if (settingsOpen)
+        {
+            DrawSettings(screenWidth, screenHeight, scale);
+            return;
+        }
         float width = Mathf.Min(460, screenWidth - 32);
         float contentWidth = width - Padding * 2;
         bool showCode = ready && hosting && !string.IsNullOrEmpty(hostedCode);
@@ -120,7 +128,7 @@ internal sealed class OnlineLobbyView : IDisposable
         if (!ready && !busy && allowDirect) sectionHeight += 42;
         if (!ready && !busy && allowDirect && showDirect) sectionHeight += stacked ? 204 : 150;
 #endif
-        float desiredHeight = 142 + statusHeight + sectionHeight;
+        float desiredHeight = 192 + statusHeight + sectionHeight;
         float panelHeight = Mathf.Min(desiredHeight, screenHeight - 32);
         float panelX = screenWidth >= 900 ? Mathf.Clamp(screenWidth * .065f, 24, 110) : (screenWidth - width) * .5f;
         var panel = new Rect(panelX, (screenHeight - panelHeight) * .5f, width, panelHeight);
@@ -162,15 +170,22 @@ internal sealed class OnlineLobbyView : IDisposable
         else
             action = DrawConnect(left, ref top, contentWidth, stacked);
 
+        if (Button(SettingsButton, Row(left, ref top, contentWidth, 40, 10), "Settings", theme.Secondary))
+            action = OpenSettings;
         if (scrollable) GUI.EndScrollView();
+        ApplyFieldFocus();
+        GUI.matrix = previousMatrix;
+        action?.Invoke();
+    }
+
+    void ApplyFieldFocus()
+    {
         if (pendingFieldFocus != null)
         {
             if (pendingFieldFocus.Length == 0) GUIUtility.keyboardControl = 0;
             else GUI.FocusControl(pendingFieldFocus);
             pendingFieldFocus = null;
         }
-        GUI.matrix = previousMatrix;
-        action?.Invoke();
     }
 
     Action DrawReady(float left, ref float top, float width, bool showCode, string hostedCode, bool hosting)
@@ -291,7 +306,6 @@ internal sealed class OnlineLobbyView : IDisposable
 
     void UpdateKeyboard(bool ready, bool busy, bool connected, bool showCode)
     {
-        keyboardActivation = null;
         focusOrder.Clear();
         if (ready)
         {
@@ -319,7 +333,13 @@ internal sealed class OnlineLobbyView : IDisposable
 #endif
         }
         else if (connected) focusOrder.Add(LeaveButton);
+        focusOrder.Add(SettingsButton);
+        NavigateKeyboard();
+    }
 
+    void NavigateKeyboard()
+    {
+        keyboardActivation = null;
         if (keyboardFocus != null && !focusOrder.Contains(keyboardFocus))
             SetKeyboardFocus(null);
 

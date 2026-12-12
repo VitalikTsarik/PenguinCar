@@ -42,6 +42,8 @@ internal sealed class OnlineLobbyTheme : IDisposable
     public GUIStyle DisplayCode { get; private set; }
     public GUIStyle Panel { get; private set; }
     public GUIStyle Divider { get; private set; }
+    public GUIStyle SettingValue { get; private set; }
+    public GUIStyle SettingValueMuted { get; private set; }
 
     public void Initialize()
     {
@@ -52,6 +54,10 @@ internal sealed class OnlineLobbyTheme : IDisposable
         Section = Label(17, Text, bold: true);
         Body = Label(16, Text, wrap: true);
         Muted = Label(15, MutedText, wrap: true);
+        SettingValue = Label(16, Text, bold: true);
+        SettingValue.alignment = TextAnchor.MiddleCenter;
+        SettingValueMuted = Label(16, MutedText);
+        SettingValueMuted.alignment = TextAnchor.MiddleCenter;
 
         Status = Label(15, Text, wrap: true);
         ApplySurface(Status, 8, Bake(8, SecondaryDown, Edge));
