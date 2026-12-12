@@ -22,6 +22,8 @@
 
 The standard walker moves in `Update`. When `useMovingFrames` is enabled, it samples input in `Update` and moves in `FixedUpdate`. Ground contact with a collider attached to a Rigidbody that carries an active `MovingReferenceFrame` lets the unparented walker store its foot position relative to the cabin. Each physics step places that foot position in the cabin's latest simulation pose before sweeping the character. Jumping or walking off the support carries the Rigidbody's point velocity into the airborne motion.
 
+Moving-frame walkers disable incoming `CharacterController` collisions with rigidbodies. The movement sweeps still check the cabin floor, seats, and walls. This prevents the physics solver from applying an impulse to the car when the capsule overlaps the moving cabin.
+
 In `LateUpdate`, the walker interpolates the eye position from the last two physics samples. While grounded in a moving frame, it converts the interpolated cabin-local position through the cabin's rendered pose. On a frame change it resets the interpolation endpoints so positions from different coordinate systems are never blended together.
 
 ## Physical controls

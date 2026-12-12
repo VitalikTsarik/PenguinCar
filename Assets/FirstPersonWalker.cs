@@ -98,6 +98,8 @@ public class FirstPersonWalker : MonoBehaviour
         controller.stepOffset = Mathf.Min(stepHeight, height);
         controller.skinWidth = width * .05f;
         controller.minMoveDistance = 0;
+        // Keep movement sweeps, but prevent the solver from pushing the cabin away from the capsule.
+        controller.detectCollisions = !useMovingFrames;
         body.localPosition = controller.center;
         body.localScale = new Vector3(width, height / 2, width);
         eyeOffset = Vector3.up * Mathf.Min(eyeHeight, height);
