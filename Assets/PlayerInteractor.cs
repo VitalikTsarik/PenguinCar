@@ -7,6 +7,7 @@ public sealed class PlayerInteractor : MonoBehaviour
     [Min(.01f)] public float reach = .36f;
     public Interactable Held { get; private set; }
     public Interactable Target { get; private set; }
+    internal bool IsSteering => IsSteeringWheel(Held);
 
     FirstPersonWalker walker;
     Collider grip;
@@ -19,11 +20,24 @@ public sealed class PlayerInteractor : MonoBehaviour
     public void Step(bool pressed, bool held, float axis, float dt)
     {
         if (!isActiveAndEnabled) return;
-        Pose view = walker ? walker.InteractionPose : new Pose(eyes.position, eyes.rotation);
         Target = null;
+        if (!Held || Held is PhysicalVehicleControl { IsPedal: true })
+        {
+            var pedal = PedalAtFeet();
+            if (Held && Held == pedal) return;
+            if (Held) Release();
+            if (pedal && pedal.TryGrab(this))
+            {
+                Held = pedal;
+                pedal.Operate(0, dt);
+                return;
+            }
+        }
+
+        Pose view = walker ? walker.InteractionPose : new Pose(eyes.position, eyes.rotation);
         if (Held)
         {
-            if (!held || !Held.CanReachFrom(view.position) || !InReach(view.position))
+            if ((IsSteering ? pressed : !held) || !Held.CanReachFrom(view.position) || !InReach(view.position))
             {
                 Release();
                 return;
@@ -35,13 +49,29 @@ public sealed class PlayerInteractor : MonoBehaviour
             if (!hit || !hit.TryGetComponent(out Interactable target) || !target.CanReachFrom(view.position))
                 return;
 
+            bool wheel = IsSteeringWheel(target);
+            // A wheel operator stays at their current stance on the moving cabin.
+            if (wheel && walker && walker.useMovingFrames &&
+                (!walker.SupportFrame || walker.SupportFrame != MovingReferenceFrame.On(hit))) return;
+
             Target = target;
-            if (!pressed || !held || !target.TryGrab(this)) return;
+            if (target is PhysicalVehicleControl { IsPedal: true }) return;
+            if (!pressed || (!wheel && !held) || !target.TryGrab(this)) return;
             Held = target;
             grip = hit;
         }
         Held.Operate(Mathf.Clamp(axis, -1, 1), dt);
     }
+
+    PhysicalVehicleControl PedalAtFeet()
+    {
+        if (!walker || !walker.isActiveAndEnabled || !walker.SupportFrame) return null;
+        return walker.SupportFrame.TryGetComponent(out VehicleControlAggregator vehicle)
+            ? vehicle.PedalAt(walker.SupportLocalFoot) : null;
+    }
+
+    internal static bool IsSteeringWheel(Interactable target) =>
+        target && target is PhysicalVehicleControl { kind: PhysicalVehicleControl.Kind.Steering };
 
     bool InReach(Vector3 origin)
     {

@@ -17,7 +17,7 @@ public sealed class KeyboardInteractor : MonoBehaviour
             player.Release();
             return;
         }
-        float axis = (keyboard.rightArrowKey.isPressed ? 1 : 0) - (keyboard.leftArrowKey.isPressed ? 1 : 0);
+        float axis = (keyboard.dKey.isPressed ? 1 : 0) - (keyboard.aKey.isPressed ? 1 : 0);
         player.Step(keyboard.eKey.wasPressedThisFrame, keyboard.eKey.isPressed, axis, Time.deltaTime);
     }
 
@@ -38,9 +38,16 @@ public sealed class KeyboardInteractor : MonoBehaviour
         GUI.DrawTexture(new Rect(x - 2, y - 2, 4, 4), Texture2D.whiteTexture);
         var target = player.Held ? player.Held : player.Target;
         if (!target) return;
-        string hint = !player.Held ? (target.Operator ? "In use" : "Hold E") :
-            target is PhysicalVehicleControl { kind: PhysicalVehicleControl.Kind.Steering }
-                ? "Left / Right to steer, release E to let go" : "Release E to let go";
+        string hint = !player.Held && target.Operator ? "In use" : Hint(target, player.Held);
         GUI.Box(new Rect(x - 162, y + 18, 324, 44), target.Label + "\n" + hint);
+    }
+
+    internal static string Hint(Interactable target, bool holding)
+    {
+        if (PlayerInteractor.IsSteeringWheel(target))
+            return holding ? "A/D to steer  •  E to let go" : "E to grab";
+        if (target is PhysicalVehicleControl { IsPedal: true })
+            return holding ? "Step away to release" : "Step up to the pedal";
+        return holding ? "Release E to let go" : "Hold E";
     }
 }

@@ -12,14 +12,14 @@ public sealed class OnlineCabinWalker : MonoBehaviour, IFixedWalker
     public FirstPersonWalker Walker { get; set; }
     public PlayerInteractor Interactor { get; set; }
     public int Slot { get; set; }
-    bool Fresh => Time.unscaledTime - receivedAt <= InputTimeout;
-    public Vector2 Move => Fresh ? input.Move : Vector2.zero;
+    bool Playing => !input.Suspended && Time.unscaledTime - receivedAt <= InputTimeout;
+    public Vector2 Move => Playing ? input.Move : Vector2.zero;
     public Vector2 Look => Vector2.zero;
     public bool Jump
     {
         get
         {
-            bool pressed = Fresh && input.Jump != jump;
+            bool pressed = Playing && input.Jump != jump;
             jump = input.Jump;
             return pressed;
         }
@@ -35,9 +35,17 @@ public sealed class OnlineCabinWalker : MonoBehaviour, IFixedWalker
         receivedAt = Time.unscaledTime;
     }
 
+    public void ClearInput()
+    {
+        receivedAt = float.NegativeInfinity;
+        input = default;
+        jump = grab = 0;
+        consumedLook = Vector2.zero;
+    }
+
     public void ProcessLook()
     {
-        if (!Fresh) return;
+        if (!Playing) return;
         Vector2 delta = input.Look - consumedLook;
         Walker.ApplyLook(new Vector2(Mathf.Clamp(delta.x, -180, 180), Mathf.Clamp(delta.y, -170, 170)));
         consumedLook = input.Look;
@@ -45,7 +53,8 @@ public sealed class OnlineCabinWalker : MonoBehaviour, IFixedWalker
 
     public void ProcessInteraction(float dt)
     {
-        Interactor.Step(Fresh && input.Grab != grab, Fresh && input.Hold, input.Steer, dt);
+        if (Playing) Interactor.Step(input.Grab != grab, input.Hold, input.Steer, dt);
+        else Interactor.Release();
         grab = input.Grab;
     }
 

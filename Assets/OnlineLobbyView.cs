@@ -62,6 +62,39 @@ internal sealed class OnlineLobbyView : IDisposable
 #endif
     }
 
+    public void DrawCourse(CabinCourse course, CabinRunState run, bool hosting)
+    {
+        theme.Initialize();
+        const float left = 16;
+        float width = Mathf.Min(350, Screen.width - left * 2);
+        if (width <= 0) return;
+
+        string title, detail;
+        int seconds = Mathf.FloorToInt(run.Elapsed);
+        string elapsed = $"{seconds / 60:00}:{seconds % 60:00}";
+        switch (run.Phase)
+        {
+            case CabinRunPhase.Driving:
+                title = course.GateName(run.Cleared);
+                detail = $"Gate {run.Cleared + 1} of {course.GateCount}   ·   {elapsed}";
+                if (hosting) detail += "   ·   R to reset";
+                break;
+            case CabinRunPhase.Finished:
+                title = $"Course complete   ·   {elapsed}";
+                detail = hosting ? "R to return everyone to the boarding bay" : "The host can reset for another run";
+                break;
+            default:
+                title = "Board at the open side of the car";
+                detail = hosting ? "T to start   ·   R to reset" : "The host will start the run";
+                break;
+        }
+
+        var panel = new Rect(left, 16, width, 70);
+        GUI.Box(panel, GUIContent.none, theme.Panel);
+        GUI.Label(new Rect(panel.x + 14, panel.y + 9, width - 28, 23), title, theme.Section);
+        GUI.Label(new Rect(panel.x + 14, panel.y + 34, width - 28, 32), detail, theme.Muted);
+    }
+
     public void Draw(bool ready, bool busy, bool connected, bool hosting, string hostedCode, string message,
         bool statusIsError = true)
     {
@@ -166,7 +199,7 @@ internal sealed class OnlineLobbyView : IDisposable
             top += Gap;
         }
 
-        Action action = Button(ResumeButton, Row(left, ref top, width, 46), "Enter Cabin", theme.Primary) ? resume : null;
+        Action action = Button(ResumeButton, Row(left, ref top, width, 46), "Enter Course", theme.Primary) ? resume : null;
         top += 8;
         if (Button(LeaveButton, Row(left, ref top, width, 40), hosting ? "End session" : "Disconnect", theme.Tertiary))
             action = leave;

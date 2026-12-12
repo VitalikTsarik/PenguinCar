@@ -1,6 +1,6 @@
 # PenguinCar prototype roadmap
 
-**In progress — Milestone 7.** The listen-server sandbox supports direct host and join. The next check is a four-person drive with a remote driver at the wheel, followed by role swaps and a run on different networks.
+**In progress — Milestone 8.** The online scene now has a start-to-finish course and a shared reset. The multiplayer and course exit checks still need human teams on separate machines.
 
 The prototype succeeds when four online players can navigate a human-sized car, share its controls and finish a short obstacle course together.
 
@@ -13,7 +13,7 @@ The prototype succeeds when four online players can navigate a human-sized car, 
 | 5 · Physical interactions | Wheel, accelerator, brake and handbrake working locally | Retain the sustained throttle and steering regression check. |
 | [6 · Distributed controls](milestones/06-distributed-controls.md) | Local two- and four-character checks passed | Repeat with human players online. |
 | [7 · Online multiplayer](milestones/07-online-multiplayer.md) | Four processes connected and remote throttle verified on loopback | Complete a human drive, role swaps and latency tests across machines. |
-| [8 · Playable prototype](milestones/08-playable-prototype.md) | Ramps and slalom obstacles exist in test scenes | A team can start, finish, reset and replay a complete course. |
+| [8 · Playable prototype](milestones/08-playable-prototype.md) | Five-gate course with a boarding bay, shared run state and reset | Watch four- and two-person teams drive, finish and replay. |
 
 ## How to use this plan
 

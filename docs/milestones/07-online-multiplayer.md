@@ -31,7 +31,7 @@ Four people can board, drive, swap jobs, brake and exit while agreeing on the ca
 
 1. Launch the same desktop build on both machines. Share the full build folder, including its executable, data folder and DLLs.
 2. Select **Host Online** on one copy. Click **Copy code** when the host loads in, then send the code privately. Your friend enters it and selects **Join by Code**. Press Escape during play to see the code again.
-3. Select **Enter cabin**. Walk with WASD, look with the mouse, jump with Space and hold E to operate a reachable control. Use the arrow keys to steer while holding the wheel. The host can press R to reset.
+3. Select **Enter Course**. Walk with WASD, look with the mouse, and jump over the passenger sill with Space. Press E at the wheel to stay in place and steer with A/D, then press E again to let go. Step up to a pedal to press it and step away to release it. Hold E to operate the handbrake. The host presses T to start driving and can press R to reset.
 4. Press Escape to return to the panel. A client can disconnect independently. Ending the host session disconnects everyone and closes the code. Start a new session for a fresh code.
 
 ### Direct IP for development
@@ -54,5 +54,6 @@ Production builds use the Release managed code variant with **Development Build*
 | Standalone host and one Editor client with the FishNet simulator on the client | At a 90 ms latency setting, 3.5% unreliable packet loss and 6% packet reordering, a scripted movement pulse reached the pedal and the client saw speed reach 6.90 m/s. |
 | Four-process latency trial | Four players connected. The pedal script overshot its intended footwell position while moving from delayed snapshots and missed its grab. |
 | Live Unity Relay, Editor host and Windows guest | The guest used the in-game code and appeared as the second occupant. Ending the host returned the guest to the menu. Reusing the expired code produced an error with instructions to get a new code. Both processes ran on one PC and used the public Relay service. |
+| Milestone 8 host and three scripted Tugboat clients in one Editor process | Guests joining after the finish received the car pose, all occupants and the finished run state. Two guests held steering and accelerator together. Reset cleared both controls across the connected peers. |
 
-These are scripted loopback trials. The four-person drive, role swaps, remote steering, late-join behavior during travel and a playtest across different networks remain open. Local prediction is absent, so remote movement and look reflect the delay to receive host state.
+The four-person drive, role swaps, remote steering during a drive, late joins during travel and a playtest across different networks remain open. Local prediction is absent, so remote movement and look reflect the delay to receive host state.

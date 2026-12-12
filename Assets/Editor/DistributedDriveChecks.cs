@@ -76,17 +76,19 @@ public sealed class DistributedDriveChecks
         return actor;
     }
 
-    IEnumerable<int> Walk(SandboxWalker actor, float x, float z, bool jump = false)
+    IEnumerable<int> Walk(SandboxWalker actor, float x, float z, bool jump = false, float tolerance = .023f)
     {
         for (int j = 0; j < 100; j++)
         {
             var foot = actor.Foot;
             var delta = new Vector2(x - foot.x, z - foot.z);
-            if (delta.magnitude < .023f) break;
+            if (delta.magnitude < tolerance) break;
             actor.Move(Vector2.ClampMagnitude(delta * 16, 1), jump && j == 0);
+            actor.Interactor.Step(false, false, 0, Time.fixedDeltaTime);
             yield return j;
         }
         actor.Move(Vector2.zero);
+        actor.Interactor.Step(false, false, 0, Time.fixedDeltaTime);
         Check(Vector2.Distance(new Vector2(actor.Foot.x,actor.Foot.z),new Vector2(x,z)) < .05f,
             $"Cannot reach ({x}, {z})");
     }
@@ -95,7 +97,7 @@ public sealed class DistributedDriveChecks
     {
         var control = controls[kind];
         if (grab) actor.Aim(control.GetComponent<BoxCollider>().bounds.center);
-        actor.Interactor.Step(grab, true, axis, Time.fixedDeltaTime);
+        actor.Interactor.Step(grab, kind == Kind.Handbrake, axis, Time.fixedDeltaTime);
         Check(actor.Interactor.Held == control && control.Operator == actor.Interactor, $"Lost {kind}");
     }
 
@@ -121,29 +123,43 @@ public sealed class DistributedDriveChecks
         Check(wheel.Foot.y > .05f, "Seat jump failed");
         phase = "Drive";
         float yaw = body.rotation.eulerAngles.y;
+        Vector3 steeringFoot = wheel.Foot;
         for (int j = 0; j < Mathf.CeilToInt(4 / Time.fixedDeltaTime); j++)
         {
             Use(wheel, Kind.Steering, .18f, j == 0);
-            Use(gas, Kind.Accelerator, 0, j == 0);
+            Use(gas, Kind.Accelerator);
+            wheel.Move(Vector2.right, jump: true);
             yield return j;
             Check(car.rear[0].motorTorque > 0, "No power");
+            Check(Vector3.Distance(steeringFoot, wheel.Foot) < .01f, "Wheel operator moved while steering");
         }
+        wheel.Move(Vector2.zero);
         float turn = Mathf.Abs(Mathf.DeltaAngle(yaw, body.rotation.eulerAngles.y));
         evidence += $"4s speed={body.linearVelocity.magnitude:F2} turn={turn:F1} ";
         Check(turn > 5 && body.linearVelocity.magnitude > 1, "No moving turn");
-        gas.Interactor.Step(false, false, 0, 0);
-        for (int j = 0; j < 10; j++)
+        foreach (var n in Walk(gas, -.23f, .65f))
+        {
+            Use(wheel, Kind.Steering, -.2f);
+            yield return n;
+        }
+        for (int j = 0; j < 5; j++)
         {
             Use(wheel, Kind.Steering, -.2f);
             yield return j;
         }
-        Check(car.rear[0].motorTorque == 0 && car.front[0].steerAngle < 0, "Release or steering failed");
-        wheel.Interactor.Release();
+        Check(!gas.Interactor.Held && driver.Accelerator == 0 && car.rear[0].motorTorque == 0 &&
+              car.front[0].steerAngle < 0, "Stepping away did not release gas or interrupted steering");
+        wheel.Interactor.Step(true, false, 0, Time.fixedDeltaTime);
+        Check(!wheel.Interactor.Held && driver.Steering == 0, "Second wheel press did not release and center it");
         phase = "Stop and exchange positions";
+        foreach (var n in Walk(gas, -.36f, .75f, tolerance: .004f)) yield return n;
+        Use(gas, Kind.Accelerator);
+        foreach (var n in Walk(gas, -.39f, .75f, tolerance: .004f)) yield return n;
+        Check(driver.Accelerator == 0 && driver.Brake == 1, "Side step across the middle did not switch to brake");
         foreach (var n in Walk(gas, -.55f, .75f)) yield return n;
         for (int j = 0; j < 150; j++)
         {
-            Use(gas, Kind.Brake, 0, j == 0);
+            Use(gas, Kind.Brake);
             yield return j;
             if (body.linearVelocity.magnitude < .05f) break;
         }
@@ -169,7 +185,8 @@ public sealed class DistributedDriveChecks
         }
         Check(cameras == 1 && listeners == 1, "Duplicate or missing local presentation");
         Use(wheel, Kind.Steering, 0, true);
-        Use(gas, Kind.Accelerator, 0, true);
+        Use(gas, Kind.Accelerator);
+        steeringFoot = wheel.Foot;
         evidence += "swapped ";
         for (int j = 0; j < 55; j++)
         {
@@ -182,17 +199,22 @@ public sealed class DistributedDriveChecks
         {
             Use(wheel, Kind.Steering);
             Use(gas, Kind.Accelerator);
-            Use(brake, Kind.Brake, 0, j == 0);
+            Use(brake, Kind.Brake);
             if (j >= 100) Use(lever, Kind.Handbrake, 0, j == 100);
             yield return j;
             Check(car.rear[0].motorTorque == 0 && car.front[0].brakeTorque > 0 &&
                   car.rear[0].brakeTorque == (j >= 100 ? car.handbrake : car.brake) &&
                   driver.Reverse == 0, "Brake priority");
+            Check(Vector3.Distance(steeringFoot, wheel.Foot) < .01f, "Wheel operator moved while braking");
             if (j == 99) Check(body.linearVelocity.magnitude < .1f, "Service brake did not stop the car");
         }
         Check(body.linearVelocity.magnitude < .1f, "Still moving");
         evidence += "four stopped ";
-        brake.Interactor.Release();
+        foreach (var n in Walk(brake, -.55f, .65f))
+        {
+            Use(lever, Kind.Handbrake);
+            yield return n;
+        }
         yield return 0;
         Check(car.front[0].brakeTorque == 0 && car.rear[0].brakeTorque > 0 &&
               car.rear[0].motorTorque == 0, "Handbrake alone");
@@ -210,11 +232,10 @@ public sealed class DistributedDriveChecks
         car.ResetVehicle();
         body.position = new Vector3(0, .5f, -12);
         for (int j = 0; j < 25; j++) yield return j;
-        var feet = crew.ConvertAll(actor => actor.Foot);
         float peak = 0;
         for (int j = 0; j < 800 && body.position.z < 17; j++)
         {
-            Use(gas, Kind.Accelerator, 0, j == 0);
+            Use(gas, Kind.Accelerator);
             yield return j;
             peak = Mathf.Max(peak, body.position.y);
         }
@@ -228,10 +249,12 @@ public sealed class DistributedDriveChecks
         wall.size = new Vector3(5, 2, .4f);
         wall.transform.position = new Vector3(15, 1, -11.2f);
         for (int j = 0; j < 25; j++) yield return j;
+        // Measure the impact from the settled approach after the ramp reset.
+        var feet = crew.ConvertAll(actor => actor.Foot);
         float approach = 0;
         for (int j = 0; j < 120; j++)
         {
-            Use(gas, Kind.Accelerator, 0, j == 0);
+            Use(gas, Kind.Accelerator);
             yield return j;
             approach = Mathf.Max(approach, body.linearVelocity.magnitude);
             if (approach > 1 && body.linearVelocity.magnitude < .4f) break;
@@ -241,7 +264,8 @@ public sealed class DistributedDriveChecks
               body.linearVelocity.magnitude < .4f, $"Barrier missed {body.position}");
         Object.Destroy(wall.gameObject);
         for (int j = 0; j < crew.Count; j++)
-            Check(Vector3.Distance(crew[j].Foot, feet[j]) < .08f, "Passenger displaced");
+            Check(Vector3.Distance(crew[j].Foot, feet[j]) < .08f,
+                $"Passenger moved from {feet[j]:F2} to {crew[j].Foot:F2} during the impact trial");
         evidence += $" impact={approach:F2} m/s";
     }
 }

@@ -30,6 +30,12 @@ public sealed class VehicleControlAggregator : MonoBehaviour, IDriver
     public bool Handbrake => SandboxActive ? sandbox.Handbrake : Read(handbrake) > .5f;
     public bool ResetPressed => sandbox && sandbox.isActiveAndEnabled && sandbox.ResetPressed;
 
+    internal PhysicalVehicleControl PedalAt(Vector3 cabinFoot)
+    {
+        if (brake && brake.AcceptsFoot(cabinFoot)) return brake;
+        return accelerator && accelerator.AcceptsFoot(cabinFoot) ? accelerator : null;
+    }
+
     void Awake()
     {
         if (!sandbox) sandbox = GetComponent<InteriorSandboxDriver>();

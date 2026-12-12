@@ -16,12 +16,6 @@ public sealed class OnlineCabinSession : MonoBehaviour
     const int Capacity = 4;
     internal const ushort DefaultPort = 7770;
     const float SendInterval = .04f;
-    static readonly Vector3[] StartPositions =
-    {
-        new(0, -.30f, .22f), new(0, -.30f, .72f),
-        new(0, -.30f, -.38f), new(.41f, -.30f, -.68f)
-    };
-
     readonly Dictionary<int, OnlineCabinWalker> actors = new();
     readonly HashSet<NetworkConnection> recipients = new();
     sealed class Proxy
@@ -43,10 +37,12 @@ public sealed class OnlineCabinSession : MonoBehaviour
     [SerializeField] Tugboat transport;
     [SerializeField] Multipass multipass;
     [SerializeField] UnityTransport relayTransport;
+    [SerializeField] CabinCourse course;
     Transport activeTransport;
     CabinInput input;
     CabinSnapshot latest;
     uint tick, resetVersion;
+    bool snapPresentation;
     bool hosting;
     float nextSend;
     bool originalBackground;
@@ -231,7 +227,7 @@ public sealed class OnlineCabinSession : MonoBehaviour
         if (args.ConnectionState == LocalConnectionState.Started && hosting)
         {
             SetAuthority(true);
-            car.ResetVehicle();
+            ResetCourse();
             #if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
             if (activeTransport == transport) transport.SetClientAddress("127.0.0.1");
             #endif
@@ -272,9 +268,8 @@ public sealed class OnlineCabinSession : MonoBehaviour
         actor.Interactor = walker.GetComponent<PlayerInteractor>();
         actor.Slot = slot;
         walker.input = actor;
-        var pose = cabin.SimulationPose;
-        walker.transform.SetPositionAndRotation(MovingReferenceFrame.ToWorld(pose, StartPositions[slot]),
-            Quaternion.Euler(0, MovingReferenceFrame.Heading(pose), 0));
+        Transform spot = course.BoardingSpot(slot);
+        walker.transform.SetPositionAndRotation(spot.position, spot.rotation);
         SetPresentation(walker, false);
         actors.Add(connection.ClientId, actor);
         recipients.Add(connection);
@@ -315,21 +310,47 @@ public sealed class OnlineCabinSession : MonoBehaviour
 
     void ReceiveInput(NetworkConnection connection, CabinInput command, Channel channel)
     {
-        if (!actors.TryGetValue(connection.ClientId, out var actor)) return;
-        actor.Receive(command);
-        if (command.Reset && connection.ClientId == network.ClientManager.Connection.ClientId)
-        {
-            car.ResetVehicle();
-            resetVersion++;
-        }
+        if (command.ResetVersion == resetVersion && actors.TryGetValue(connection.ClientId, out var actor))
+            actor.Receive(command);
     }
 
     void ReceiveSnapshot(CabinSnapshot state, Channel channel)
     {
         if (network.IsServerStarted || state.Tick <= latest.Tick) return;
-        bool snap = latest.Tick == 0 || latest.ResetVersion != state.ResetVersion;
+        if (latest.ResetVersion != state.ResetVersion || latest.Tick == 0)
+        {
+            snapPresentation = true;
+            input = default;
+        }
         latest = state;
-        if (snap) car.transform.SetPositionAndRotation(state.Position, state.Rotation);
+    }
+
+    void ResetCourse()
+    {
+        course.ResetRun();
+        car.ResetVehicle();
+        car.Parked = true;
+        foreach (var actor in actors.Values)
+        {
+            actor.Interactor.Release();
+            actor.ClearInput();
+            Transform spot = course.BoardingSpot(actor.Slot);
+            actor.Walker.ResetPosition(new Pose(spot.position, spot.rotation));
+        }
+        Physics.SyncTransforms();
+        resetVersion++;
+        input = default;
+    }
+
+    void StartCourse()
+    {
+        course.StartRun(body.position);
+        car.Parked = false;
+    }
+
+    void FixedUpdate()
+    {
+        if (network.IsServerStarted) course.Sample(body.position, Time.fixedDeltaTime);
     }
 
     void Update()
@@ -354,19 +375,25 @@ public sealed class OnlineCabinSession : MonoBehaviour
         var mouse = Mouse.current;
         if (keys?.escapeKey.wasPressedThisFrame == true) Cursor.lockState = CursorLockMode.None;
         bool play = Application.isFocused && Cursor.lockState == CursorLockMode.Locked && keys != null;
+        if (play && hosting)
+        {
+            if (keys.rKey.wasPressedThisFrame) ResetCourse();
+            else if (keys.tKey.wasPressedThisFrame) StartCourse();
+        }
         input.Move = play ? new Vector2(Axis(keys.dKey.isPressed, keys.aKey.isPressed),
             Axis(keys.wKey.isPressed, keys.sKey.isPressed)) : Vector2.zero;
         input.Hold = play && keys.eKey.isPressed;
-        input.Steer = play ? Axis(keys.rightArrowKey.isPressed, keys.leftArrowKey.isPressed) : 0;
+        input.Steer = input.Move.x;
+        input.Suspended = !play;
         if (play)
         {
             input.Look += (mouse?.delta.ReadValue() ?? Vector2.zero) * template.sensitivity;
             if (keys.spaceKey.wasPressedThisFrame) input.Jump++;
             if (keys.eKey.wasPressedThisFrame) input.Grab++;
-            if (keys.rKey.wasPressedThisFrame && hosting) input.Reset = true;
         }
         if (Time.unscaledTime < nextSend) return;
         nextSend = Time.unscaledTime + SendInterval;
+        input.ResetVersion = hosting ? resetVersion : latest.ResetVersion;
         input.Sequence++;
         if (hosting && actors.TryGetValue(id, out var owner))
         {
@@ -375,7 +402,6 @@ public sealed class OnlineCabinSession : MonoBehaviour
         }
         else
             network.ClientManager.Broadcast(input, Channel.Unreliable);
-        input.Reset = false;
     }
 
     static int Axis(bool positive, bool negative) => (positive ? 1 : 0) - (negative ? 1 : 0);
@@ -429,6 +455,7 @@ public sealed class OnlineCabinSession : MonoBehaviour
             Rotation = pose.rotation,
             Controls = new Vector4(driver.Steering, driver.Accelerator, driver.Brake, driver.Handbrake ? 1 : 0),
             Speed = Vector3.Dot(body.linearVelocity, pose.rotation * Vector3.forward),
+            Run = course.Progress,
             Players = players
         }, channel: Channel.Unreliable);
     }
@@ -438,7 +465,9 @@ public sealed class OnlineCabinSession : MonoBehaviour
 
     void RenderSnapshot()
     {
-        float blend = 1 - Mathf.Exp(-Time.unscaledDeltaTime * 25);
+        float blend = snapPresentation ? 1 : 1 - Mathf.Exp(-Time.unscaledDeltaTime * 25);
+        if (snapPresentation) wheelRoll = 0;
+        snapPresentation = false;
         var pose = new Pose(Vector3.Lerp(car.transform.position, latest.Position, blend),
             Quaternion.Slerp(car.transform.rotation, latest.Rotation, blend));
         car.transform.SetPositionAndRotation(pose.position, pose.rotation);
@@ -502,6 +531,7 @@ public sealed class OnlineCabinSession : MonoBehaviour
             if (control) control.ShowValue(0);
         latest = default;
         input = default;
+        snapPresentation = false;
         tick = resetVersion = 0;
         nextSend = snapshotAt = wheelRoll = 0;
         hostedCode = "";
@@ -528,6 +558,8 @@ public sealed class OnlineCabinSession : MonoBehaviour
         if (!network) return;
         if (Cursor.lockState == CursorLockMode.Locked)
         {
+            var run = hosting ? course.Progress : latest.Run;
+            if (Ready) lobby.DrawCourse(course, run, hosting);
             float x = Screen.width * .5f, y = Screen.height * .5f;
             GUI.DrawTexture(new Rect(x - 2, y - 2, 4, 4), Texture2D.whiteTexture);
             int id = network.ClientManager.Connection.ClientId;
@@ -543,8 +575,11 @@ public sealed class OnlineCabinSession : MonoBehaviour
 
             if (held >= 0 || target >= 0)
             {
-                string hint = held < 0 ? "Hold E" : held == 0 ? "Arrow keys to steer" : "Release E to let go";
-                GUI.Box(new Rect(x - 120, y + 18, 240, 44), controls[held >= 0 ? held : target].Label + "\n" + hint);
+                var control = controls[held >= 0 ? held : target];
+                string hint = KeyboardInteractor.Hint(control, held >= 0);
+                if (held == (sbyte)PhysicalVehicleControl.Kind.Accelerator && run.Phase == CabinRunPhase.Boarding)
+                    hint = hosting ? "Pressed · T to start driving" : "Pressed · Waiting for host to start";
+                GUI.Box(new Rect(x - 120, y + 18, 240, 44), control.Label + "\n" + hint);
             }
             return;
         }

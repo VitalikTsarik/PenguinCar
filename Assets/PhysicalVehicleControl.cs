@@ -5,6 +5,7 @@ public sealed class PhysicalVehicleControl : Interactable
 {
     public enum Kind { Steering, Accelerator, Brake, Handbrake }
     public Kind kind;
+    public bool IsPedal => kind is Kind.Accelerator or Kind.Brake;
     [Min(.01f)] public float steeringRate = 2.5f;
     [Min(0)] public float steeringDegrees = 120, pedalDegrees = 15, handbrakeDegrees = 35;
     public float Value { get; private set; }
@@ -18,6 +19,7 @@ public sealed class PhysicalVehicleControl : Interactable
 
     VehicleControlAggregator vehicle;
     Quaternion rest;
+    Bounds pedalStance;
 
     public override bool Available => base.Available && vehicle && vehicle.isActiveAndEnabled &&
         vehicle.physicalMode && !vehicle.ResetPressed;
@@ -30,7 +32,19 @@ public sealed class PhysicalVehicleControl : Interactable
     {
         vehicle = GetComponentInParent<VehicleControlAggregator>();
         rest = transform.localRotation;
+        if (IsPedal && vehicle && TryGetComponent(out BoxCollider pad))
+        {
+            // Put the stance on the floor behind the resting pedal face. It stays
+            // in cabin coordinates while the visual pivot and its trigger rotate.
+            Vector3 face = vehicle.transform.InverseTransformPoint(transform.TransformPoint(pad.center));
+            // Adjacent stances must meet so stepping between the pedals does not drop both.
+            pedalStance = new Bounds(face + new Vector3(0, -.12f, -.085f),
+                new Vector3(pad.size.x + .20f, .20f, .21f));
+        }
     }
+
+    internal bool AcceptsFoot(Vector3 cabinFoot) => Available &&
+        pedalStance.size.x > 0 && pedalStance.Contains(cabinFoot);
 
     internal override void Operate(float axis, float dt)
     {

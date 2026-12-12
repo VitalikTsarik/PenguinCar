@@ -22,9 +22,9 @@
 ## Replay in Unity
 
 1. Open `Assets/Scenes/VehicleInteriorSandbox.unity` in Unity 6000.7.0f1 and enter Play Mode.
-2. Select **PenguinCar → Run control ownership checks**. This uses a temporary car and two simulated eye positions. Look for six successful takeovers in the Console.
+2. Select **PenguinCar → Run control ownership checks**. This uses a temporary car and two simulated eye positions. Look for six successful handbrake takeovers and the pedal button checks in the Console.
 3. Select **PenguinCar → Run distributed drive**. Let it finish without pressing the driving, mode or reset keys. The test switches to physical mode automatically and replaces keyboard input with scripted players for this session.
-4. Look for **PASS** in the Console. A failure reports the phase and cabin-local foot positions. Exit Play Mode to remove the temporary actors and restore normal input. Start a fresh Play session before repeating the drive.
+4. Look for **PASS** in the Console. The drive verifies that stepping away releases the accelerator and side-stepping switches to the brake. A failure reports the phase and cabin-local foot positions. Exit Play Mode to remove the temporary actors and restore normal input. Start a fresh Play session before repeating the drive.
 
 ## Recorded results · 11 December 2026
 

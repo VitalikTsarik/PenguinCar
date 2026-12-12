@@ -37,6 +37,7 @@ Vehicles must have human-sized interiors and controls. Use the following dimensi
 
 - **Vehicle Sandbox** exercises arcade driving around slalom obstacles and ramps. Use W/S for throttle and brake or reverse, A/D to steer, Space for the handbrake, and R to reset the car.
 - **Vehicle Interior Sandbox** exercises first-person movement in and around a moving cabin. Use WASD to walk, the mouse to look, and Space to jump. Escape releases the cursor and left click locks it again. The car follows a route with turns, ramps, and braking stops. F6 toggles manual driving, with arrow keys for the car and Right Shift for its handbrake. R resets the car and route.
+- **Online Cabin Sandbox** opens the host and join lobby, then puts the crew beside the open passenger door. The car stays parked while the crew boards. Jump over the sill behind the passenger seat.
 
 ### Cabin traversal and physical controls
 
@@ -44,8 +45,18 @@ The 0.45 m character can jump 0.50 m. From the centre aisle, move alongside the 
 
 F7 switches between sandbox driving and physical controls. Switch while stopped to explore the cabin. In physical mode the car can coast. F6 selects which sandbox driver resumes when leaving physical mode.
 
-Aim at a control within 0.36 m of the eyes and hold E. Use the left and right arrows while holding the wheel. The orange brake is left of the narrower accelerator in the driver's footwell. The orange lever between the seats operates the rear handbrake. Release E to return the control to neutral. Losing reach or line of sight also releases it.
+Stand in the cabin and aim at the steering wheel within 0.36 m of the eyes. Press E to grip it and use A/D to steer left or right. The operator stays planted at their current spot in the cabin and can still look around. Press E again to center the wheel and resume walking and jumping.
 
-Each player can hold one control, and each control accepts one operator. Grip the wheel from its driver-facing side. Reaching the underside from the footwell does not allow steering. Braking cuts motor torque. The physical brake holds the car without selecting reverse. Resetting the car or switching driving modes releases all controls. Reverse remains available through sandbox driving. Simultaneous online play is pending.
+Step up to a pedal in the driver's footwell to press it. Stay there to keep it down and step away to release it. The wider orange brake is to the left of the accelerator. Side-step between them to switch pedals. The brake takes priority where their contact areas meet.
+
+Aim at the orange lever between the seats and hold E to apply the rear handbrake. Release E to let go. Losing reach or an unobstructed path to the lever also releases it.
+
+Each player can hold one control, and each control accepts one operator. Grip the wheel from its driver-facing side. Reaching the underside from the footwell does not allow steering. Braking cuts motor torque. The physical brake holds the car without selecting reverse. Resetting the car or switching driving modes releases all controls. Reverse remains available through sandbox driving.
 
 The [distributed controls checklist](milestones/06-distributed-controls.md) explains how to replay the scripted multiplayer scenarios locally.
+
+## Online course
+
+The host presses **T** when the crew is aboard and ready. The car stays parked until then, and the accelerator prompt confirms when it is pressed during boarding. Drive through five marked gates in order. Accelerate along the straight, brake for the right turn, line up for the narrow passage, cross the ramp, and steer around the slalom blocks to the chequered finish. The HUD shows the next objective and elapsed time. The run finishes when the car crosses the finish in the driving direction. There is room beyond it to brake.
+
+The host can press **R** at any point to return everyone to the boarding bay and prepare another attempt. Joining during a run puts the new player at the boarding bay. Reset to regroup there if the car has already left.

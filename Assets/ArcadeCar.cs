@@ -12,6 +12,8 @@ public class ArcadeCar : MonoBehaviour
     IDriver input;
     Pose spawn;
 
+    internal bool Parked { get; set; }
+
     void Awake()
     {
         body = GetComponent<Rigidbody>();
@@ -42,7 +44,7 @@ public class ArcadeCar : MonoBehaviour
     void FixedUpdate()
     {
         if (driver && driver.isActiveAndEnabled)
-            Drive(input.Accelerator, input.Reverse, input.Brake, input.Steering, input.Handbrake);
+            Drive(input.Accelerator, input.Reverse, input.Brake, input.Steering, input.Handbrake || Parked);
         else
             Drive(0, 0, 0, 0, false);
     }

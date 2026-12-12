@@ -28,7 +28,9 @@ In `LateUpdate`, the walker interpolates the eye position from the last two phys
 
 `IDriver` supplies independent accelerator, reverse, brake, steering, handbrake and reset inputs. The interior car reads `VehicleControlAggregator`, which selects the sandbox driver or the values of four child `PhysicalVehicleControl` components by kind. The standalone driving scene still uses `KeyboardDriver`. Only `ArcadeCar` applies wheel forces.
 
-`KeyboardInteractor` sends grab, hold and steering input to `PlayerInteractor`. The latter casts from `FirstPersonWalker.InteractionPose` against simulation colliders, checks reach and obstruction while held, and releases on loss of eligibility. `Interactable` tracks exclusive local ownership. Control triggers move with their visual pivots. These local checks will need host validation for multiplayer.
+`KeyboardInteractor` sends E presses, held E and A/D steering input to `PlayerInteractor`. The interactor casts from `FirstPersonWalker.InteractionPose` against simulation colliders for the wheel and handbrake. It checks reach and obstruction while held. An E press toggles the wheel grip when the operator is supported by the cabin. While steering, `FirstPersonWalker` preserves the cabin-relative foot position and continues processing look. The handbrake uses held E.
+
+The aggregator uses the walker's grounded cabin-local foot position to resolve pedal contact. Each pedal's stance area is derived from its trigger at rest, so its activation area stays fixed as the pedal animates. The areas overlap slightly, with brake contact taking priority. `PlayerInteractor` acquires and releases the pedal as the walker enters and leaves that area. `Interactable` tracks exclusive ownership for every control. The online host runs the same interaction and movement logic and releases controls when input is suspended or expires.
 
 While idle on the same moving support, the walker retains its cabin-local horizontal position across floor sweeps. Jump integration uses average vertical velocity over each step.
 
@@ -51,6 +53,12 @@ The project embeds a [patched FishyUnityTransport package](../Packages/com.alven
 The initial budget is four players, one car, four controls, 50 physics steps and 25 snapshot sends per second. Occupant positions use the cabin frame while grounded on the car and world space otherwise. The client interpolates host state. Local prediction can be evaluated after measuring latency. The host ends the session when it leaves.
 
 `OnlineLobbyView` handles layout, keyboard focus and lobby actions. `OnlineCabinSession` owns the connection state and switches the lobby camera off when the player view is ready. The camera frames the scene car while the game waits for a connection.
+
+### Online course state
+
+`CabinCourse` stores the scene's boarding spots and ordered gate planes. Once the host starts a run, it samples the car's simulation position each physics tick and checks the segment against the next gate in the forward direction. Each snapshot carries the course phase, gate count cleared and elapsed time. The same HUD reads host state locally and snapshot state on guests, including for a guest joining during a run.
+
+A host reset releases controls, parks the car at its spawn, and returns all actors to their boarding spots. `FirstPersonWalker.ResetPosition` clears the old support frame, motion and camera interpolation. Reset increments the version on both the input and snapshot paths. The host drops inputs from an earlier version, and guests snap the car and players together when they receive the new version. Run state and pose travel in the same snapshot.
 
 Use `PenguinDevelopment.Enabled` for future developer-only features. The Editor enables it by default. Windows development players require the exact `-penguin-dev` flag. Guard standalone developer implementations with `UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION` so the code stays out of the Release managed-code variant. The online scene's build processor also removes the Tugboat component from production builds.
 

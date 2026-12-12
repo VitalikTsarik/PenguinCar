@@ -17,6 +17,7 @@ public class FirstPersonWalker : MonoBehaviour
 
     CharacterController controller;
     IWalker controls;
+    PlayerInteractor interactor;
     float pitch, vertical;
     Vector2 fixedMove;
     bool queuedJump, grounded;
@@ -42,11 +43,27 @@ public class FirstPersonWalker : MonoBehaviour
     internal Vector3 SimulationFoot => frame ? MovingReferenceFrame.ToWorld(frame.SimulationPose, currentFoot)
         : transform.position;
     internal MovingReferenceFrame SupportFrame => frame;
+    internal Vector3 SupportLocalFoot => currentFoot;
 
     internal void ApplyLook(Vector2 degrees)
     {
         yaw = Mathf.Repeat(yaw + degrees.x, 360);
         pitch = Mathf.Clamp(pitch - degrees.y, -85, 85);
+    }
+
+    internal void ResetPosition(Pose pose)
+    {
+        controller.enabled = false;
+        transform.SetPositionAndRotation(pose.position, pose.rotation);
+        controller.enabled = true;
+        frame = contactFrame = null;
+        inheritedVelocity = Vector3.zero;
+        fixedMove = Vector2.zero;
+        queuedJump = grounded = false;
+        pitch = vertical = 0;
+        yaw = pose.rotation.eulerAngles.y;
+        previousFoot = currentFoot = pose.position;
+        eyes.SetPositionAndRotation(pose.position + eyeOffset, pose.rotation);
     }
 
     internal void AimAt(Vector3 worldTarget)
@@ -63,6 +80,7 @@ public class FirstPersonWalker : MonoBehaviour
     {
         Configure();
         controls = input as IWalker;
+        interactor = GetComponent<PlayerInteractor>();
         yaw = transform.eulerAngles.y;
         previousFoot = currentFoot = transform.position;
         if (controls == null) enabled = false;
@@ -112,6 +130,7 @@ public class FirstPersonWalker : MonoBehaviour
             return;
         }
 
+        if (interactor && interactor.IsSteering) return;
         move = Vector2.ClampMagnitude(move, 1);
         Vector3 velocity = (transform.right * move.x + transform.forward * move.y) * speed;
         if (controller.isGrounded && vertical <= 0)
@@ -153,6 +172,7 @@ public class FirstPersonWalker : MonoBehaviour
             yaw += Mathf.DeltaAngle(MovingReferenceFrame.Heading(framePose), MovingReferenceFrame.Heading(next));
             framePose = next;
             Physics.SyncTransforms();
+            if (interactor && interactor.IsSteering) return;
         }
         else if (!ReferenceEquals(oldFrame, null))
         {
