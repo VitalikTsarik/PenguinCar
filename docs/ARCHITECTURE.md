@@ -52,7 +52,9 @@ The online cabin uses FishNet 4.7.5. Multipass selects one transport per session
 
 The project embeds a [patched FishyUnityTransport package](../Packages/com.alven.fishnet.unitytransport/PenguinCar.md) so pending data is discarded during disconnect. The Windows build and Editor used the patched package for the live Relay check.
 
-The initial budget is four players, one car, four controls, 50 physics steps and 25 snapshot sends per second. Occupant positions use the cabin frame while grounded on the car and world space otherwise. The client interpolates host state. Local prediction can be evaluated after measuring latency. The host ends the session when it leaves.
+The initial budget is four players, one car, four controls, 50 physics steps and 25 snapshot sends per second. Occupant positions use the cabin frame while grounded on the car and world space otherwise. The client interpolates host state. Position prediction can be evaluated after measuring latency. The host ends the session when it leaves.
+
+Mouse-look updates the local view each rendered frame. The host applies its own mouse input directly to its walker. A guest sends accumulated yaw and clamped pitch with its regular inputs. The host uses the received aim for movement and interaction checks. Each snapshot carries the player's base world yaw with the applied mouse yaw subtracted. The guest adds its current mouse yaw to that base, follows the rendered cabin heading when supported, and takes pitch directly from local input.
 
 The shared player prefab has a render-only penguin model rooted at the character's feet. The host includes each player's boarding slot in snapshots so hosts and guests use the same scarf color. The model turns with view yaw and is hidden from the player who owns the first-person camera.
 
@@ -60,14 +62,16 @@ The shared player prefab has a render-only penguin model rooted at the character
 
 ### Online course state
 
-`CabinCourse` stores the scene's boarding spots and ordered gate planes. Once the host starts a run, it samples the car's simulation position each physics tick and checks the segment against the next gate in the forward direction. Each snapshot carries the course phase, gate count cleared and elapsed time. The same HUD reads host state locally and snapshot state on guests, including for a guest joining during a run.
+`CabinCourse` stores the scene's boarding spots and ordered gate planes. The host samples the car's simulation position each physics tick from spawn and checks the segment against the next gate in the forward direction. Each snapshot carries the number of gates cleared. The HUD uses that count to show the next gate or course completion for everyone, including guests who join during a run.
 
-A host reset releases controls, parks the car at its spawn, and returns all actors to their boarding spots. `FirstPersonWalker.ResetPosition` clears the old support frame, motion and camera interpolation. Reset increments the version on both the input and snapshot paths. The host drops inputs from an earlier version, and guests snap the car and players together when they receive the new version. Run state and pose travel in the same snapshot.
+A host reset releases controls, returns the car to its spawn, and resets gate tracking from that position. All actors return to their boarding spots. `FirstPersonWalker.ResetPosition` clears the old support frame, motion and camera interpolation. Reset increments the version on both the input and snapshot paths. The host drops inputs from an earlier version, and guests snap the car and players together when they receive the new version. Gate progress and pose travel in the same snapshot.
 
 Use `PenguinDevelopment.Enabled` for future developer-only features. The Editor enables it by default. Windows development players require the exact `-penguin-dev` flag. Guard standalone developer implementations with `UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION` so the code stays out of the Release managed-code variant. The online scene's build processor also removes the Tugboat component from production builds.
 
 ## Scene entry points
 
 Desktop builds open `Assets/Scenes/OnlineCabinSandbox.unity`. Open `Assets/Scenes/VehicleSandbox.unity` in the Editor for direct driving or `Assets/Scenes/VehicleInteriorSandbox.unity` for offline passenger testing. The interior uses a full-size passenger car with a low side-door sill for the 0.45 m player.
+
+Both cabin scenes render their wheel arches with `Assets/CabinBodyShell.asset`. The original panels and lids provide the cabin's box colliders.
 
 The [game design document](GAME_DESIGN.md) defines scale, controls, and intended cooperative gameplay.

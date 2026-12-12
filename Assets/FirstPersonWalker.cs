@@ -6,6 +6,8 @@ public interface IFixedWalker : IWalker { }
 [RequireComponent(typeof(CharacterController))]
 public class FirstPersonWalker : MonoBehaviour
 {
+    internal const float MaxPitch = 85;
+
     const float DefaultHeight = .45f, DefaultWidth = .25f;
 
     public MonoBehaviour input;
@@ -47,10 +49,12 @@ public class FirstPersonWalker : MonoBehaviour
     internal MovingReferenceFrame SupportFrame => frame;
     internal Vector3 SupportLocalFoot => currentFoot;
 
-    internal void ApplyLook(Vector2 degrees)
+    internal void ApplyLook(Vector2 degrees) => ApplyAim(degrees.x, pitch - degrees.y);
+
+    internal void ApplyAim(float yawDelta, float lookPitch)
     {
-        yaw = Mathf.Repeat(yaw + degrees.x, 360);
-        pitch = Mathf.Clamp(pitch - degrees.y, -85, 85);
+        yaw = Mathf.Repeat(yaw + yawDelta, 360);
+        pitch = Mathf.Clamp(lookPitch, -MaxPitch, MaxPitch);
     }
 
     internal void ResetPosition(Pose pose)
@@ -112,7 +116,7 @@ public class FirstPersonWalker : MonoBehaviour
     {
         if (useMovingFrames && controls is IFixedWalker) return;
         Vector2 look = Cursor.lockState == CursorLockMode.Locked ? controls.Look * sensitivity : Vector2.zero;
-        pitch = Mathf.Clamp(pitch - look.y, -85, 85);
+        pitch = Mathf.Clamp(pitch - look.y, -MaxPitch, MaxPitch);
         if (useMovingFrames)
         {
             yaw = Mathf.Repeat(yaw + look.x, 360);

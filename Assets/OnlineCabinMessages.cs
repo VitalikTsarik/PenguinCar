@@ -4,9 +4,9 @@ using UnityEngine;
 public struct CabinInput : IBroadcast
 {
     public uint ResetVersion, Sequence, Jump, Grab;
-    public Vector2 Move, Look;
+    public Vector2 Move;
     public bool Hold, Suspended;
-    public float Steer;
+    public float Steer, LookYaw, LookPitch;
 }
 
 public struct CabinPlayerState
@@ -15,17 +15,9 @@ public struct CabinPlayerState
     public byte Slot;
     public Vector3 Foot;
     public Quaternion View;
+    public float BaseViewYaw;
     public bool InCabin;
     public sbyte Held, Target;
-}
-
-public enum CabinRunPhase : byte { Boarding, Driving, Finished }
-
-public struct CabinRunState
-{
-    public CabinRunPhase Phase;
-    public int Cleared;
-    public float Elapsed;
 }
 
 public struct CabinSnapshot : IBroadcast
@@ -36,6 +28,6 @@ public struct CabinSnapshot : IBroadcast
     public Quaternion Rotation;
     public Vector4 Controls;
     public float Speed;
-    public CabinRunState Run;
+    public int GatesCleared;
     public CabinPlayerState[] Players;
 }

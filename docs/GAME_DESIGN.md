@@ -37,7 +37,7 @@ Vehicles must have human-sized interiors and controls. Use the following dimensi
 
 - **Vehicle Sandbox** exercises arcade driving around slalom obstacles and ramps. Use W/S for throttle and brake or reverse, A/D to steer, Space for the handbrake, and R to reset the car.
 - **Vehicle Interior Sandbox** exercises first-person movement in and around a moving cabin. Use WASD to walk, the mouse to look, and Space to jump. Escape releases the cursor and left click locks it again. The car follows a route with turns, ramps, and braking stops. F6 toggles manual driving, with arrow keys for the car and Right Shift for its handbrake. R resets the car and route.
-- **Online Cabin Sandbox** opens the host and join lobby, then puts the crew beside the open passenger door. The car stays parked while the crew boards. Jump over the sill behind the passenger seat.
+- **Online Cabin Sandbox** opens the host and join lobby, then puts the crew beside the open passenger door. Jump over the sill behind the passenger seat.
 
 ### Cabin traversal and physical controls
 
@@ -57,6 +57,6 @@ The [distributed controls checklist](milestones/06-distributed-controls.md) expl
 
 ## Online course
 
-The host presses **T** when the crew is aboard and ready. The car stays parked until then, and the accelerator prompt confirms when it is pressed during boarding. Drive through five marked gates in order. Accelerate along the straight, brake for the right turn, line up for the narrow passage, cross the ramp, and steer around the slalom blocks to the chequered finish. The HUD shows the next objective and elapsed time. The run finishes when the car crosses the finish in the driving direction. There is room beyond it to brake.
+The car can drive as soon as a player steps onto the accelerator. Drive through five marked gates in order. Accelerate along the straight, brake for the right turn, line up for the narrow passage, cross the ramp, and steer around the slalom blocks to the chequered finish. The HUD shows the next gate and confirms completion when the car crosses the finish in the driving direction. There is room beyond it to brake.
 
 The host can press **R** at any point to return everyone to the boarding bay and prepare another attempt. Joining during a run puts the new player at the boarding bay. Reset to regroup there if the car has already left.

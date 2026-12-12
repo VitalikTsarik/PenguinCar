@@ -328,9 +328,8 @@ public sealed class OnlineCabinSession : MonoBehaviour
 
     void ResetCourse()
     {
-        course.ResetRun();
         car.ResetVehicle();
-        car.Parked = true;
+        course.ResetRun(body.position);
         foreach (var actor in actors.Values)
         {
             actor.Interactor.Release();
@@ -343,15 +342,9 @@ public sealed class OnlineCabinSession : MonoBehaviour
         input = default;
     }
 
-    void StartCourse()
-    {
-        course.StartRun(body.position);
-        car.Parked = false;
-    }
-
     void FixedUpdate()
     {
-        if (network.IsServerStarted) course.Sample(body.position, Time.fixedDeltaTime);
+        if (network.IsServerStarted) course.Sample(body.position);
     }
 
     void Update()
@@ -376,11 +369,7 @@ public sealed class OnlineCabinSession : MonoBehaviour
         var mouse = Mouse.current;
         if (keys?.escapeKey.wasPressedThisFrame == true) Cursor.lockState = CursorLockMode.None;
         bool play = Application.isFocused && Cursor.lockState == CursorLockMode.Locked && keys != null;
-        if (play && hosting)
-        {
-            if (keys.rKey.wasPressedThisFrame) ResetCourse();
-            else if (keys.tKey.wasPressedThisFrame) StartCourse();
-        }
+        if (play && hosting && keys.rKey.wasPressedThisFrame) ResetCourse();
         input.Move = play ? new Vector2(Axis(keys.dKey.isPressed, keys.aKey.isPressed),
             Axis(keys.wKey.isPressed, keys.sKey.isPressed)) : Vector2.zero;
         input.Hold = play && keys.eKey.isPressed;
@@ -388,7 +377,15 @@ public sealed class OnlineCabinSession : MonoBehaviour
         input.Suspended = !play;
         if (play)
         {
-            input.Look += (mouse?.delta.ReadValue() ?? Vector2.zero) * template.sensitivity;
+            Vector2 look = (mouse?.delta.ReadValue() ?? Vector2.zero) * template.sensitivity;
+            if (hosting)
+                actors[id].Walker.ApplyLook(look);
+            else
+            {
+                input.LookYaw = Mathf.Repeat(input.LookYaw + look.x, 360);
+                input.LookPitch = Mathf.Clamp(input.LookPitch - look.y,
+                    -FirstPersonWalker.MaxPitch, FirstPersonWalker.MaxPitch);
+            }
             if (keys.spaceKey.wasPressedThisFrame) input.Jump++;
             if (keys.eKey.wasPressedThisFrame) input.Grab++;
         }
@@ -412,10 +409,11 @@ public sealed class OnlineCabinSession : MonoBehaviour
         if (!network) return;
         if (network.IsServerStarted)
         {
-            foreach (var actor in actors.Values)
+            int localId = network.ClientManager.Connection.ClientId;
+            foreach (var entry in actors)
             {
-                actor.ProcessLook();
-                actor.ProcessInteraction(Time.deltaTime);
+                if (entry.Key != localId) entry.Value.ProcessLook();
+                entry.Value.ProcessInteraction(Time.deltaTime);
             }
             if (Time.unscaledTime < snapshotAt) return;
             snapshotAt = Time.unscaledTime + SendInterval;
@@ -444,6 +442,7 @@ public sealed class OnlineCabinSession : MonoBehaviour
                 InCabin = supported,
                 Foot = supported ? MovingReferenceFrame.ToLocal(pose, walker.SimulationFoot) : walker.SimulationFoot,
                 View = walker.InteractionPose.rotation,
+                BaseViewYaw = Mathf.DeltaAngle(actor.AppliedLookYaw, walker.SimulationYaw),
                 Held = ControlIndex(actor.Interactor.Held),
                 Target = ControlIndex(actor.Interactor.Target)
             };
@@ -457,7 +456,7 @@ public sealed class OnlineCabinSession : MonoBehaviour
             Rotation = pose.rotation,
             Controls = new Vector4(driver.Steering, driver.Accelerator, driver.Brake, driver.Handbrake ? 1 : 0),
             Speed = Vector3.Dot(body.linearVelocity, pose.rotation * Vector3.forward),
-            Run = course.Progress,
+            GatesCleared = course.GatesCleared,
             Players = players
         }, channel: Channel.Unreliable);
     }
@@ -470,8 +469,11 @@ public sealed class OnlineCabinSession : MonoBehaviour
         float blend = snapPresentation ? 1 : 1 - Mathf.Exp(-Time.unscaledDeltaTime * 25);
         if (snapPresentation) wheelRoll = 0;
         snapPresentation = false;
-        var pose = new Pose(Vector3.Lerp(car.transform.position, latest.Position, blend),
-            Quaternion.Slerp(car.transform.rotation, latest.Rotation, blend));
+        var hostPose = new Pose(latest.Position, latest.Rotation);
+        var pose = new Pose(Vector3.Lerp(car.transform.position, hostPose.position, blend),
+            Quaternion.Slerp(car.transform.rotation, hostPose.rotation, blend));
+        float renderedHeadingOffset = Mathf.DeltaAngle(MovingReferenceFrame.Heading(hostPose),
+            MovingReferenceFrame.Heading(pose));
         car.transform.SetPositionAndRotation(pose.position, pose.rotation);
         for (int j = 0; j < controls.Length; j++) controls[j].ShowValue(latest.Controls[j]);
 
@@ -481,15 +483,17 @@ public sealed class OnlineCabinSession : MonoBehaviour
 
         departed.Clear();
         departed.AddRange(proxies.Keys);
+        int localId = network.ClientManager.Connection.ClientId;
         foreach (var player in latest.Players)
         {
+            bool local = player.Id == localId;
             if (!proxies.TryGetValue(player.Id, out var proxy))
             {
                 var walker = ClonePlayer(player.Slot);
                 walker.input = null;
                 walker.GetComponent<CharacterController>().enabled = false;
                 walker.GetComponent<PlayerInteractor>().enabled = false;
-                SetPresentation(walker, player.Id == network.ClientManager.Connection.ClientId);
+                SetPresentation(walker, local);
                 proxy = new Proxy { Walker = walker, Foot = player.Foot, InCabin = player.InCabin };
                 proxies.Add(player.Id, proxy);
                 walker.gameObject.SetActive(true);
@@ -498,7 +502,15 @@ public sealed class OnlineCabinSession : MonoBehaviour
             proxy.Foot = proxy.InCabin == player.InCabin ? Vector3.Lerp(proxy.Foot, player.Foot, blend) : player.Foot;
             proxy.InCabin = player.InCabin;
             proxy.Walker.transform.position = player.InCabin ? MovingReferenceFrame.ToWorld(pose, proxy.Foot) : proxy.Foot;
-            proxy.Walker.eyes.rotation = Quaternion.Slerp(proxy.Walker.eyes.rotation, player.View, blend);
+            if (local)
+            {
+                // Use the host's reference yaw with local mouse input and the rendered cabin heading.
+                float yaw = player.BaseViewYaw + input.LookYaw;
+                if (player.InCabin) yaw += renderedHeadingOffset;
+                proxy.Walker.eyes.rotation = Quaternion.Euler(input.LookPitch, yaw, 0);
+            }
+            else
+                proxy.Walker.eyes.rotation = Quaternion.Slerp(proxy.Walker.eyes.rotation, player.View, blend);
             proxy.Walker.FaceView();
         }
         foreach (int id in departed)
@@ -561,8 +573,7 @@ public sealed class OnlineCabinSession : MonoBehaviour
         if (!network) return;
         if (Cursor.lockState == CursorLockMode.Locked)
         {
-            var run = hosting ? course.Progress : latest.Run;
-            if (Ready) lobby.DrawCourse(course, run, hosting);
+            if (Ready) lobby.DrawCourse(course, hosting ? course.GatesCleared : latest.GatesCleared, hosting);
             float x = Screen.width * .5f, y = Screen.height * .5f;
             GUI.DrawTexture(new Rect(x - 2, y - 2, 4, 4), Texture2D.whiteTexture);
             int id = network.ClientManager.Connection.ClientId;
@@ -580,8 +591,6 @@ public sealed class OnlineCabinSession : MonoBehaviour
             {
                 var control = controls[held >= 0 ? held : target];
                 string hint = KeyboardInteractor.Hint(control, held >= 0);
-                if (held == (sbyte)PhysicalVehicleControl.Kind.Accelerator && run.Phase == CabinRunPhase.Boarding)
-                    hint = hosting ? "Pressed · T to start driving" : "Pressed · Waiting for host to start";
                 GUI.Box(new Rect(x - 120, y + 18, 240, 44), control.Label + "\n" + hint);
             }
             return;

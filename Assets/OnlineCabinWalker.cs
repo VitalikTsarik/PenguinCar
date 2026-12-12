@@ -7,11 +7,11 @@ public sealed class OnlineCabinWalker : MonoBehaviour, IFixedWalker
     CabinInput input;
     float receivedAt = float.NegativeInfinity;
     uint jump, grab;
-    Vector2 consumedLook;
 
     public FirstPersonWalker Walker { get; set; }
     public PlayerInteractor Interactor { get; set; }
     public int Slot { get; set; }
+    public float AppliedLookYaw { get; private set; }
     bool Playing => !input.Suspended && Time.unscaledTime - receivedAt <= InputTimeout;
     public Vector2 Move => Playing ? input.Move : Vector2.zero;
     public Vector2 Look => Vector2.zero;
@@ -27,10 +27,11 @@ public sealed class OnlineCabinWalker : MonoBehaviour, IFixedWalker
 
     public void Receive(CabinInput next)
     {
-        if (next.Sequence <= input.Sequence || !Finite(next.Move) ||
-            !Finite(next.Look) || !float.IsFinite(next.Steer)) return;
+        if (next.Sequence <= input.Sequence || !Finite(next.Move) || !float.IsFinite(next.Steer) ||
+            !float.IsFinite(next.LookYaw) || !float.IsFinite(next.LookPitch)) return;
         next.Move = Vector2.ClampMagnitude(next.Move, 1);
         next.Steer = Mathf.Clamp(next.Steer, -1, 1);
+        next.LookYaw %= 360;
         input = next;
         receivedAt = Time.unscaledTime;
     }
@@ -40,15 +41,14 @@ public sealed class OnlineCabinWalker : MonoBehaviour, IFixedWalker
         receivedAt = float.NegativeInfinity;
         input = default;
         jump = grab = 0;
-        consumedLook = Vector2.zero;
+        AppliedLookYaw = 0;
     }
 
     public void ProcessLook()
     {
         if (!Playing) return;
-        Vector2 delta = input.Look - consumedLook;
-        Walker.ApplyLook(new Vector2(Mathf.Clamp(delta.x, -180, 180), Mathf.Clamp(delta.y, -170, 170)));
-        consumedLook = input.Look;
+        Walker.ApplyAim(Mathf.DeltaAngle(AppliedLookYaw, input.LookYaw), input.LookPitch);
+        AppliedLookYaw = input.LookYaw;
     }
 
     public void ProcessInteraction(float dt)

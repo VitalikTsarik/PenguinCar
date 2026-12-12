@@ -62,7 +62,7 @@ internal sealed class OnlineLobbyView : IDisposable
 #endif
     }
 
-    public void DrawCourse(CabinCourse course, CabinRunState run, bool hosting)
+    public void DrawCourse(CabinCourse course, int gatesCleared, bool hosting)
     {
         theme.Initialize();
         const float left = 16;
@@ -70,23 +70,16 @@ internal sealed class OnlineLobbyView : IDisposable
         if (width <= 0) return;
 
         string title, detail;
-        int seconds = Mathf.FloorToInt(run.Elapsed);
-        string elapsed = $"{seconds / 60:00}:{seconds % 60:00}";
-        switch (run.Phase)
+        if (gatesCleared >= course.GateCount)
         {
-            case CabinRunPhase.Driving:
-                title = course.GateName(run.Cleared);
-                detail = $"Gate {run.Cleared + 1} of {course.GateCount}   ·   {elapsed}";
-                if (hosting) detail += "   ·   R to reset";
-                break;
-            case CabinRunPhase.Finished:
-                title = $"Course complete   ·   {elapsed}";
-                detail = hosting ? "R to return everyone to the boarding bay" : "The host can reset for another run";
-                break;
-            default:
-                title = "Board at the open side of the car";
-                detail = hosting ? "T to start   ·   R to reset" : "The host will start the run";
-                break;
+            title = "Course complete";
+            detail = hosting ? "R to return everyone to the boarding bay" : "The host can reset for another run";
+        }
+        else
+        {
+            title = course.GateName(gatesCleared);
+            detail = $"Gate {gatesCleared + 1} of {course.GateCount}";
+            if (hosting) detail += "   ·   R to reset";
         }
 
         var panel = new Rect(left, 16, width, 70);

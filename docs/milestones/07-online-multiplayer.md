@@ -31,7 +31,7 @@ Four people can board, drive, swap jobs, brake and exit while agreeing on the ca
 
 1. Launch the same desktop build on both machines. Share the full build folder, including its executable, data folder and DLLs.
 2. Select **Host Online** on one copy. Click **Copy code** when the host loads in, then send the code privately. Your friend enters it and selects **Join by Code**. Press Escape during play to see the code again.
-3. Select **Enter Course**. Walk with WASD, look with the mouse, and jump over the passenger sill with Space. Press E at the wheel to stay in place and steer with A/D, then press E again to let go. Step up to a pedal to press it and step away to release it. Hold E to operate the handbrake. The host presses T to start driving and can press R to reset.
+3. Select **Enter Course**. Walk with WASD, look with the mouse, and jump over the passenger sill with Space. Press E at the wheel to stay in place and steer with A/D, then press E again to let go. Step onto the accelerator to drive and step away to release it. Hold E to operate the handbrake. The host can press R to reset.
 4. Press Escape to return to the panel. A client can disconnect independently. Ending the host session disconnects everyone and closes the code. Start a new session for a fresh code.
 
 ### Direct IP for development
