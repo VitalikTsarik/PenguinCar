@@ -54,6 +54,8 @@ The project embeds a [patched FishyUnityTransport package](../Packages/com.alven
 
 The initial budget is four players, one car, four controls, 50 physics steps and 25 snapshot sends per second. Occupant positions use the cabin frame while grounded on the car and world space otherwise. The client interpolates host state. Local prediction can be evaluated after measuring latency. The host ends the session when it leaves.
 
+The shared player prefab has a render-only penguin model rooted at the character's feet. The host includes each player's boarding slot in snapshots so hosts and guests use the same scarf color. The model turns with view yaw and is hidden from the player who owns the first-person camera.
+
 `OnlineLobbyView` handles layout, keyboard focus and lobby actions. `OnlineCabinSession` owns the connection state and switches the lobby camera off when the player view is ready. The camera frames the scene car while the game waits for a connection.
 
 ### Online course state

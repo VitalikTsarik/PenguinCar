@@ -6,10 +6,12 @@ public interface IFixedWalker : IWalker { }
 [RequireComponent(typeof(CharacterController))]
 public class FirstPersonWalker : MonoBehaviour
 {
+    const float DefaultHeight = .45f, DefaultWidth = .25f;
+
     public MonoBehaviour input;
     public Transform eyes, body;
-    [Min(.05f)] public float height = .45f;
-    [Min(.02f)] public float width = .25f;
+    [Min(.05f)] public float height = DefaultHeight;
+    [Min(.02f)] public float width = DefaultWidth;
     [Min(0)] public float eyeHeight = .38f, stepHeight = .06f;
     [Min(0)] public float speed = 1.6f, jumpHeight = .5f, sensitivity = .12f;
     [Min(.01f)] public float gravity = 9.81f;
@@ -79,6 +81,7 @@ public class FirstPersonWalker : MonoBehaviour
     void Awake()
     {
         Configure();
+        body.gameObject.SetActive(!eyes.TryGetComponent<Camera>(out var camera) || !camera.enabled);
         controls = input as IWalker;
         interactor = GetComponent<PlayerInteractor>();
         yaw = transform.eulerAngles.y;
@@ -100,8 +103,7 @@ public class FirstPersonWalker : MonoBehaviour
         controller.minMoveDistance = 0;
         // Keep movement sweeps, but prevent the solver from pushing the cabin away from the capsule.
         controller.detectCollisions = !useMovingFrames;
-        body.localPosition = controller.center;
-        body.localScale = new Vector3(width, height / 2, width);
+        body.localScale = new Vector3(width / DefaultWidth, height / DefaultHeight, width / DefaultWidth);
         eyeOffset = Vector3.up * Mathf.Min(eyeHeight, height);
         eyes.localPosition = eyeOffset;
     }
@@ -270,5 +272,8 @@ public class FirstPersonWalker : MonoBehaviour
         Pose view = frame ? ViewPose(frame.RenderPose, foot)
             : new Pose(foot + eyeOffset, Quaternion.Euler(pitch, yaw, 0));
         eyes.SetPositionAndRotation(view.position, view.rotation);
+        FaceView();
     }
+
+    internal void FaceView() => body.rotation = Quaternion.Euler(0, eyes.eulerAngles.y, 0);
 }

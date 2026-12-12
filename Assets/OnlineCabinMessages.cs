@@ -12,6 +12,7 @@ public struct CabinInput : IBroadcast
 public struct CabinPlayerState
 {
     public int Id;
+    public byte Slot;
     public Vector3 Foot;
     public Quaternion View;
     public bool InCabin;

@@ -262,7 +262,7 @@ public sealed class OnlineCabinSession : MonoBehaviour
             connection.Disconnect(false);
             return;
         }
-        var walker = ClonePlayer();
+        var walker = ClonePlayer(slot);
         var actor = walker.gameObject.AddComponent<OnlineCabinWalker>();
         actor.Walker = walker;
         actor.Interactor = walker.GetComponent<PlayerInteractor>();
@@ -283,11 +283,12 @@ public sealed class OnlineCabinSession : MonoBehaviour
         return false;
     }
 
-    FirstPersonWalker ClonePlayer()
+    FirstPersonWalker ClonePlayer(int slot)
     {
         var walker = Instantiate(template);
         walker.GetComponent<KeyboardWalker>().enabled = false;
         walker.GetComponent<KeyboardInteractor>().enabled = false;
+        walker.body.GetComponent<PenguinModel>().SetCrewSlot(slot);
         return walker;
     }
 
@@ -295,7 +296,7 @@ public sealed class OnlineCabinSession : MonoBehaviour
     {
         walker.eyes.GetComponent<Camera>().enabled = local;
         walker.eyes.GetComponent<AudioListener>().enabled = local;
-        walker.body.GetComponent<Renderer>().enabled = !local;
+        walker.body.gameObject.SetActive(!local);
     }
 
     void RemoteConnection(NetworkConnection connection, RemoteConnectionStateArgs args)
@@ -439,6 +440,7 @@ public sealed class OnlineCabinSession : MonoBehaviour
             players[index++] = new CabinPlayerState
             {
                 Id = entry.Key,
+                Slot = (byte)actor.Slot,
                 InCabin = supported,
                 Foot = supported ? MovingReferenceFrame.ToLocal(pose, walker.SimulationFoot) : walker.SimulationFoot,
                 View = walker.InteractionPose.rotation,
@@ -483,7 +485,7 @@ public sealed class OnlineCabinSession : MonoBehaviour
         {
             if (!proxies.TryGetValue(player.Id, out var proxy))
             {
-                var walker = ClonePlayer();
+                var walker = ClonePlayer(player.Slot);
                 walker.input = null;
                 walker.GetComponent<CharacterController>().enabled = false;
                 walker.GetComponent<PlayerInteractor>().enabled = false;
@@ -497,6 +499,7 @@ public sealed class OnlineCabinSession : MonoBehaviour
             proxy.InCabin = player.InCabin;
             proxy.Walker.transform.position = player.InCabin ? MovingReferenceFrame.ToWorld(pose, proxy.Foot) : proxy.Foot;
             proxy.Walker.eyes.rotation = Quaternion.Slerp(proxy.Walker.eyes.rotation, player.View, blend);
+            proxy.Walker.FaceView();
         }
         foreach (int id in departed)
         {
