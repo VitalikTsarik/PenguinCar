@@ -7,6 +7,8 @@ public sealed class PhysicalVehicleControl : Interactable
     public Kind kind;
     public bool IsPedal => kind is Kind.Accelerator or Kind.Brake;
     [Min(.01f)] public float steeringRate = 2.5f;
+    // From the wheel pivot to the driver cushion, along the cabin axes.
+    [SerializeField] Vector3 steeringStanceOffset = new(0, -.325f, -.30f);
     [Min(0)] public float steeringDegrees = 120, pedalDegrees = 15, handbrakeDegrees = 35;
     public float Value { get; private set; }
     public override string Label => kind switch
@@ -42,6 +44,9 @@ public sealed class PhysicalVehicleControl : Interactable
                 new Vector3(pad.size.x + .20f, .20f, .21f));
         }
     }
+
+    internal Vector3 SteeringFoot =>
+        vehicle.transform.InverseTransformPoint(transform.position) + steeringStanceOffset;
 
     internal bool AcceptsFoot(Vector3 cabinFoot) => Available &&
         pedalStance.size.x > 0 && pedalStance.Contains(cabinFoot);

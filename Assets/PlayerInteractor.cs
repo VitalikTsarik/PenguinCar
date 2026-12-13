@@ -37,7 +37,8 @@ public sealed class PlayerInteractor : MonoBehaviour
         Pose view = walker ? walker.InteractionPose : new Pose(eyes.position, eyes.rotation);
         if (Held)
         {
-            if ((IsSteering ? pressed : !held) || !Held.CanReachFrom(view.position) || !InReach(view.position))
+            if ((IsSteering ? pressed || !WheelSupportedByCabin(grip) : !held) ||
+                !Held.CanReachFrom(view.position) || !InReach(view.position))
             {
                 Release();
                 return;
@@ -50,18 +51,29 @@ public sealed class PlayerInteractor : MonoBehaviour
                 return;
 
             bool wheel = IsSteeringWheel(target);
-            // A wheel operator stays at their current stance on the moving cabin.
-            if (wheel && walker && walker.useMovingFrames &&
-                (!walker.SupportFrame || walker.SupportFrame != MovingReferenceFrame.On(hit))) return;
+            if (wheel && !WheelSupportedByCabin(hit)) return;
 
             Target = target;
-            if (target is PhysicalVehicleControl { IsPedal: true }) return;
+            if (target.Operator || target is PhysicalVehicleControl { IsPedal: true }) return;
+            bool align = wheel && walker && walker.useMovingFrames;
+            Vector3 stance = align ? ((PhysicalVehicleControl)target).SteeringFoot : default;
+            Vector3? bend = null;
+            if (align && !walker.TryGetSteeringPath(stance, out bend))
+            {
+                Target = null;
+                return;
+            }
             if (!pressed || (!wheel && !held) || !target.TryGrab(this)) return;
             Held = target;
+            if (align) walker.BeginSteeringStance(stance, bend);
             grip = hit;
         }
         Held.Operate(Mathf.Clamp(axis, -1, 1), dt);
     }
+
+    bool WheelSupportedByCabin(Collider wheel) => !walker || !walker.useMovingFrames ||
+        (wheel && walker.isActiveAndEnabled && walker.SupportFrame &&
+            walker.SupportFrame == MovingReferenceFrame.On(wheel));
 
     PhysicalVehicleControl PedalAtFeet()
     {

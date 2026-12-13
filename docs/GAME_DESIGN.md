@@ -47,7 +47,7 @@ The roof stops a jump from inside the cabin. The moving car pushes a player it c
 
 F7 switches between sandbox driving and physical controls. Switch while stopped to explore the cabin. In physical mode the car can coast. F6 selects which sandbox driver resumes when leaving physical mode.
 
-Stand in the cabin and aim at the steering wheel within 0.36 m of the eyes. Press E to grip it and use A/D to steer left or right. The operator stays planted at their current spot in the cabin and can still look around. Press E again to center the wheel and resume walking and jumping.
+Stand in the cabin and aim at the steering wheel within 0.36 m of the eyes. Press E to grip it and use A/D to steer left or right. The penguin eases into a fixed stance on the driver’s cushion, including when grabbing from beside the left window or stepping down from its ledge. A nearby step takes about a quarter of a second. The grab prompt appears when there is a clear path to the stance. Steering and looking around are available during the move. Press E again to center the wheel and resume walking and jumping.
 
 Step up to a pedal in the driver's footwell to press it. Stay there to keep it down and step away to release it. The wider orange brake is to the left of the accelerator. Side-step between them to switch pedals. The brake takes priority where their contact areas meet.
 

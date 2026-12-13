@@ -119,21 +119,34 @@ public sealed class DistributedDriveChecks
         foreach (var n in Walk(wheel, -.44f, .22f, true)) yield return n;
         foreach (var n in Walk(gas, -.23f, .75f)) yield return n;
         for (int j = 0; j < 25; j++) yield return j;
-        foreach (var n in Walk(wheel, -.44f, .44f)) yield return n;
+        foreach (var n in Walk(wheel, -.37f, .38f)) yield return n;
         Check(wheel.Foot.y > .05f, "Seat jump failed");
         phase = "Drive";
         float yaw = body.rotation.eulerAngles.y;
-        Vector3 steeringFoot = wheel.Foot;
+        Vector3 steeringFoot = new(-.4375f, .075f, .44f);
+        Vector3 entryFoot = wheel.Foot;
+        float stanceError = Vector3.Distance(entryFoot, steeringFoot);
         for (int j = 0; j < Mathf.CeilToInt(4 / Time.fixedDeltaTime); j++)
         {
             Use(wheel, Kind.Steering, .18f, j == 0);
+            if (j == 0)
+            {
+                Check(stanceError > .05f && Vector3.Distance(entryFoot, wheel.Foot) < .001f,
+                    "Grabbing the wheel should start away from the stance without snapping to it");
+                Check(driver.Steering > 0, "Steering did not respond during the transition");
+            }
             Use(gas, Kind.Accelerator);
             wheel.Move(Vector2.right, jump: true);
             bool belowLimit = Vector3.Dot(body.linearVelocity, body.rotation * Vector3.forward) < car.forwardLimit;
             yield return j;
             Check(belowLimit ? car.rear[0].motorTorque > 0 : car.rear[0].motorTorque == 0,
                 "Incorrect drive torque at speed limit");
-            Check(Vector3.Distance(steeringFoot, wheel.Foot) < .01f, "Wheel operator moved while steering");
+            float error = Vector3.Distance(steeringFoot, wheel.Foot);
+            Check(error <= stanceError + .002f && stanceError - error < .045f,
+                "Wheel operator did not ease toward the stance");
+            if ((j + 1) * Time.fixedDeltaTime >= .30f)
+                Check(error < .01f, "Wheel operator did not stay at the driving stance");
+            stanceError = error;
         }
         wheel.Move(Vector2.zero);
         float turn = Mathf.Abs(Mathf.DeltaAngle(yaw, body.rotation.eulerAngles.y));
@@ -172,7 +185,7 @@ public sealed class DistributedDriveChecks
         for (int j = 0; j < 20; j++) yield return j;
         foreach (var n in Walk(gas, -.55f, .30f, true)) yield return n;
         for (int j = 0; j < 30; j++) yield return j;
-        foreach (var n in Walk(gas, -.44f, .44f)) yield return n;
+        foreach (var n in Walk(gas, -.48f, .43f)) yield return n;
         (wheel, gas) = (gas, wheel);
         var brake = Passenger(-.55f, .75f);
         var lever = Passenger(.04f, .17f);
@@ -188,7 +201,6 @@ public sealed class DistributedDriveChecks
         Check(cameras == 1 && listeners == 1, "Duplicate or missing local presentation");
         Use(wheel, Kind.Steering, 0, true);
         Use(gas, Kind.Accelerator);
-        steeringFoot = wheel.Foot;
         evidence += "swapped ";
         for (int j = 0; j < 55; j++)
         {

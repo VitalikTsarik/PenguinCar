@@ -12,6 +12,7 @@ public class FirstPersonWalker : MonoBehaviour
 
     const float DefaultHeight = .45f, DefaultWidth = .25f;
     const float SweepClearance = .002f;
+    const float MinSteeringStanceDuration = .25f, SteeringStepSpeed = 1f, MaxSteeringDrop = .25f;
 
     public MonoBehaviour input;
     public Transform eyes, body;
@@ -35,6 +36,9 @@ public class FirstPersonWalker : MonoBehaviour
     Pose framePose;
     uint frameResetVersion;
     Vector3 previousFoot, currentFoot;
+    Vector3 steeringStart, steeringFoot;
+    Vector3? steeringBend;
+    float steeringProgress, steeringDuration;
     RaycastHit[] sweepHits = new RaycastHit[8];
     Collider[] overlapHits = new Collider[8];
     Coroutine incomingMotion;
@@ -187,6 +191,64 @@ public class FirstPersonWalker : MonoBehaviour
         queuedJump = false;
     }
 
+    internal bool TryGetSteeringPath(Vector3 destination, out Vector3? bend)
+    {
+        bend = null;
+        float rise = destination.y - currentFoot.y;
+        if (rise > controller.stepOffset || rise < -MaxSteeringDrop) return false;
+
+        Pose cabin = frame.SimulationPose;
+        if (SteeringPathClear(cabin, currentFoot, destination)) return true;
+
+        // A window ledge can block a diagonal step down. Clear its edge before descending.
+        Vector3 level = new(destination.x, currentFoot.y, destination.z);
+        if (rise >= 0 || !SteeringPathClear(cabin, currentFoot, level) ||
+            !SteeringPathClear(cabin, level, destination)) return false;
+        bend = level;
+        return true;
+    }
+
+    bool SteeringPathClear(Pose cabin, Vector3 start, Vector3 destination) =>
+        !Sweep(MovingReferenceFrame.ToWorld(cabin, start), cabin.rotation * (destination - start),
+            null, onlyFrame: false, out _, steeringSupport: frame);
+
+    internal void BeginSteeringStance(Vector3 destination, Vector3? bend)
+    {
+        steeringFoot = destination;
+        steeringBend = bend;
+        BeginSteeringLeg(bend ?? destination);
+    }
+
+    void BeginSteeringLeg(Vector3 destination)
+    {
+        steeringStart = currentFoot;
+        steeringProgress = 0;
+        steeringDuration = Mathf.Max(MinSteeringStanceDuration,
+            Vector3.Distance(currentFoot, destination) / SteeringStepSpeed);
+    }
+
+    void StepSteeringStance(float dt)
+    {
+        if (steeringProgress >= 1) return;
+        steeringProgress = Mathf.MoveTowards(steeringProgress, 1, dt / steeringDuration);
+        float eased = Mathf.SmoothStep(0, 1, steeringProgress);
+        Vector3 foot = Vector3.Lerp(steeringStart, steeringBend ?? steeringFoot, eased);
+        Vector3 target = MovingReferenceFrame.ToWorld(framePose, foot);
+        Carry(target - transform.position, null, steeringSupport: frame);
+        Physics.SyncTransforms();
+        currentFoot = MovingReferenceFrame.ToLocal(framePose, transform.position);
+        if ((target - transform.position).sqrMagnitude > SweepClearance * SweepClearance)
+        {
+            interactor.Release();
+            return;
+        }
+        if (steeringProgress >= 1 && steeringBend.HasValue)
+        {
+            steeringBend = null;
+            BeginSteeringLeg(steeringFoot);
+        }
+    }
+
     void StepMoving(Vector2 move, bool jump, float dt)
     {
         var oldFrame = frame;
@@ -204,7 +266,11 @@ public class FirstPersonWalker : MonoBehaviour
             frameResetVersion = frame.ResetVersion;
             Physics.SyncTransforms();
             currentFoot = MovingReferenceFrame.ToLocal(next, transform.position);
-            if (interactor && interactor.IsSteering) return;
+            if (interactor && interactor.IsSteering)
+            {
+                StepSteeringStance(dt);
+                return;
+            }
         }
         else if (!ReferenceEquals(oldFrame, null))
         {
@@ -357,17 +423,17 @@ public class FirstPersonWalker : MonoBehaviour
         return depth > 0;
     }
 
-    float Carry(Vector3 displacement, MovingReferenceFrame moving)
+    float Carry(Vector3 displacement, MovingReferenceFrame moving, MovingReferenceFrame steeringSupport = null)
     {
         // The support is already in its new pose. Sweep the ride against the rest of the world.
-        if (Sweep(transform.position, displacement, moving, onlyFrame: false, out var hit))
+        if (Sweep(transform.position, displacement, moving, onlyFrame: false, out var hit, steeringSupport))
             displacement = displacement.normalized * Mathf.Max(0, hit.distance - SweepClearance);
         transform.position += displacement;
         return displacement.magnitude;
     }
 
     bool Sweep(Vector3 foot, Vector3 displacement, MovingReferenceFrame moving, bool onlyFrame,
-        out RaycastHit closest)
+        out RaycastHit closest, MovingReferenceFrame steeringSupport = null)
     {
         closest = default;
         float distance = displacement.magnitude;
@@ -387,10 +453,28 @@ public class FirstPersonWalker : MonoBehaviour
                 hit.collider.gameObject.layer) ||
                 Vector3.Dot(direction, hit.normal) >= -1e-4f || hit.distance >= distance) continue;
             if (moving && (MovingReferenceFrame.On(hit.collider) == moving) != onlyFrame) continue;
+            if (steeringSupport && LeavingCabinContact(hit, foot, direction, steeringSupport)) continue;
             closest = hit;
             distance = hit.distance;
         }
         return closest.collider;
+    }
+
+    bool LeavingCabinContact(RaycastHit hit, Vector3 foot, Vector3 direction, MovingReferenceFrame cabin)
+    {
+        // A cast starting in contact can report a zero-distance hit facing back along the cast.
+        // Allow a step that clears that initial contact within the controller's skin width.
+        if (hit.distance > SweepClearance || MovingReferenceFrame.On(hit.collider) != cabin) return false;
+        Vector3 probe = foot + direction * (controller.skinWidth + SweepClearance);
+        CapsuleEndpoints(probe, out var bottom, out var top);
+        float radius = controller.radius - controller.skinWidth;
+        int count;
+        while ((count = Physics.OverlapCapsuleNonAlloc(bottom, top, radius, overlapHits,
+            Physics.AllLayers, QueryTriggerInteraction.Ignore)) == overlapHits.Length)
+            Array.Resize(ref overlapHits, overlapHits.Length * 2);
+        for (int i = 0; i < count; i++)
+            if (overlapHits[i] == hit.collider) return false;
+        return true;
     }
 
     void CapsuleEndpoints(Vector3 foot, out Vector3 bottom, out Vector3 top)
