@@ -63,9 +63,17 @@ public sealed class PlayerInteractor : MonoBehaviour
                 Target = null;
                 return;
             }
-            if (!pressed || (!wheel && !held) || !target.TryGrab(this)) return;
+            bool shift = target is PhysicalVehicleControl { kind: PhysicalVehicleControl.Kind.GearSelector };
+            if (!pressed || (!wheel && !shift && !held) || !target.TryGrab(this)) return;
             Held = target;
             if (align) walker.BeginSteeringStance(stance, bend);
+            if (shift)
+            {
+                Held.Operate(0, dt);
+                Release();
+                Target = target;
+                return;
+            }
             grip = hit;
         }
         Held.Operate(Mathf.Clamp(axis, -1, 1), dt);

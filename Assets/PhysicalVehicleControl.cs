@@ -3,7 +3,7 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public sealed class PhysicalVehicleControl : Interactable
 {
-    public enum Kind { Steering, Accelerator, Brake, Handbrake }
+    public enum Kind { Steering, Accelerator, Brake, Handbrake, GearSelector }
     public Kind kind;
     public bool IsPedal => kind is Kind.Accelerator or Kind.Brake;
     [Min(.01f)] public float steeringRate = 2.5f;
@@ -16,7 +16,8 @@ public sealed class PhysicalVehicleControl : Interactable
         Kind.Steering => "Steering wheel",
         Kind.Accelerator => "Accelerator",
         Kind.Brake => "Brake",
-        _ => "Handbrake"
+        Kind.Handbrake => "Handbrake",
+        _ => "Gear selector"
     };
 
     VehicleControlAggregator vehicle;
@@ -53,6 +54,11 @@ public sealed class PhysicalVehicleControl : Interactable
 
     internal override void Operate(float axis, float dt)
     {
+        if (kind == Kind.GearSelector)
+        {
+            SetReverseGear(Value == 0);
+            return;
+        }
         if (kind == Kind.Steering)
             Value = Mathf.MoveTowards(Value, axis, steeringRate * dt);
         else
@@ -60,16 +66,28 @@ public sealed class PhysicalVehicleControl : Interactable
         ShowValue(Value);
     }
 
+    internal void SetReverseGear(bool reverse)
+    {
+        Value = reverse ? 1 : 0;
+        ShowValue(Value);
+    }
+
     internal void ShowValue(float value)
     {
-        float degrees = kind == Kind.Steering ? steeringDegrees :
-            kind == Kind.Handbrake ? handbrakeDegrees : pedalDegrees;
+        float degrees = kind switch
+        {
+            Kind.Steering => -steeringDegrees,
+            Kind.Handbrake => -handbrakeDegrees,
+            Kind.GearSelector => 28,
+            _ => -pedalDegrees
+        };
         Vector3 axis = kind == Kind.Steering ? Vector3.forward : Vector3.right;
-        transform.localRotation = rest * Quaternion.AngleAxis(-value * degrees, axis);
+        transform.localRotation = rest * Quaternion.AngleAxis(value * degrees, axis);
     }
 
     protected override void OnReleased()
     {
+        if (kind == Kind.GearSelector) return;
         Value = 0;
         transform.localRotation = rest;
     }

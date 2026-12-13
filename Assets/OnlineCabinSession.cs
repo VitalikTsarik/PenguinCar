@@ -27,7 +27,7 @@ public sealed class OnlineCabinSession : MonoBehaviour
 
     readonly Dictionary<int, Proxy> proxies = new();
     readonly List<int> departed = new();
-    readonly PhysicalVehicleControl[] controls = new PhysicalVehicleControl[4];
+    readonly PhysicalVehicleControl[] controls = new PhysicalVehicleControl[(int)PhysicalVehicleControl.Kind.GearSelector + 1];
     FirstPersonWalker template;
     ArcadeCar car;
     VehicleControlAggregator driver;
@@ -458,7 +458,8 @@ public sealed class OnlineCabinSession : MonoBehaviour
             ResetVersion = resetVersion,
             Position = pose.position,
             Rotation = pose.rotation,
-            Controls = new Vector4(driver.Steering, driver.Accelerator, driver.Brake, driver.Handbrake ? 1 : 0),
+            Controls = new Vector4(driver.Steering, driver.Accelerator + driver.Reverse, driver.Brake, driver.Handbrake ? 1 : 0),
+            ReverseGear = driver.ReverseGear,
             Speed = Vector3.Dot(body.linearVelocity, pose.rotation * Vector3.forward),
             GatesCleared = course.GatesCleared,
             Players = players
@@ -479,7 +480,9 @@ public sealed class OnlineCabinSession : MonoBehaviour
         float renderedHeadingOffset = Mathf.DeltaAngle(MovingReferenceFrame.Heading(hostPose),
             MovingReferenceFrame.Heading(pose));
         car.transform.SetPositionAndRotation(pose.position, pose.rotation);
-        for (int j = 0; j < controls.Length; j++) controls[j].ShowValue(latest.Controls[j]);
+        int gearIndex = (int)PhysicalVehicleControl.Kind.GearSelector;
+        for (int j = 0; j < gearIndex; j++) controls[j].ShowValue(latest.Controls[j]);
+        if (controls[gearIndex]) controls[gearIndex].SetReverseGear(latest.ReverseGear);
 
         wheelRoll = Mathf.Repeat(wheelRoll + latest.Speed / car.front[0].radius * Mathf.Rad2Deg * Time.deltaTime, 360);
         foreach (var wheel in car.front) RenderWheel(wheel, latest.Controls.x * car.steerAngle);
@@ -547,7 +550,11 @@ public sealed class OnlineCabinSession : MonoBehaviour
         recipients.Clear();
         proxies.Clear();
         foreach (var control in controls)
-            if (control) control.ShowValue(0);
+        {
+            if (!control) continue;
+            if (control.kind == PhysicalVehicleControl.Kind.GearSelector) control.SetReverseGear(false);
+            else control.ShowValue(0);
+        }
         latest = default;
         input = default;
         snapPresentation = false;

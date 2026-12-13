@@ -27,6 +27,7 @@ public struct CabinSnapshot : IBroadcast
     public Vector3 Position;
     public Quaternion Rotation;
     public Vector4 Controls;
+    public bool ReverseGear;
     public float Speed;
     public int GatesCleared;
     public CabinPlayerState[] Players;

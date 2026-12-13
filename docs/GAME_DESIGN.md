@@ -51,9 +51,13 @@ Stand in the cabin and aim at the steering wheel within 0.36 m of the eyes. Pres
 
 Step up to a pedal in the driver's footwell to press it. Stay there to keep it down and step away to release it. The wider orange brake is to the left of the accelerator. Side-step between them to switch pedals. The brake takes priority where their contact areas meet.
 
-Aim at the orange lever between the seats and hold E to apply the rear handbrake. Release E to let go. Losing reach or an unobstructed path to the lever also releases it.
+Aim at the orange lever between the seats and hold E to apply the rear handbrake. The lever is within reach from the driver's seat after releasing the wheel. Release E to let go. Losing reach or an unobstructed path to the lever also releases it.
 
-Each player can hold one control, and each control accepts one operator. Grip the wheel from its driver-facing side. Reaching the underside from the footwell does not allow steering. Braking cuts motor torque. The physical brake holds the car without selecting reverse. Resetting the car or switching driving modes releases all controls. Reverse remains available through sandbox driving.
+Aim at the gear selector just to the driver's side of center, ahead of the handbrake, and press E to switch between D and R. The lever position shows the gear beside its markings. Any player with a free grip can shift, so the steering player must let go of the wheel first. The crew can shift while the car is moving and while someone stands on the accelerator.
+
+The same accelerator requests forward power in D and reverse power in R. If the car is rolling against the selected direction, pressing the accelerator brakes it before driving the other way. Stepping off cuts motor power. Reverse power cuts off at 10 m/s (36 km/h). The car starts and resets in D.
+
+Each player can hold one control, and each control accepts one operator. Grip the wheel from its driver-facing side. Reaching the underside from the footwell does not allow steering. The brake pedal cuts motor torque and holds the car. Resetting the car or switching driving modes releases all controls.
 
 The [distributed controls checklist](milestones/06-distributed-controls.md) explains how to replay the scripted multiplayer scenarios locally.
 

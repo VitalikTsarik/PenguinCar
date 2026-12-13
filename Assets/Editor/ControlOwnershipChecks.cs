@@ -50,6 +50,9 @@ public static class ControlOwnershipChecks
             Grab(a, seat, wheel);
             Require(a.Held == wheel, "Cannot reach the wheel from the driver's seat.");
             a.Release();
+            Grab(a, seat, lever);
+            Require(a.Held == lever && vehicle.Handbrake, "Cannot apply the handbrake from the driver's seat.");
+            a.Release();
             foreach (var pedal in new[] { accelerator, brake })
             {
                 Grab(a, footwell, pedal);
@@ -79,7 +82,7 @@ public static class ControlOwnershipChecks
             Trial("Release", () => a.Step(false, false, 0, Time.fixedDeltaTime));
             Trial("Distance", () =>
             {
-                a.eyes.position = seat;
+                a.eyes.position = vehicle.transform.TransformPoint(0, .055f, -.55f);
                 a.Step(false, true, 0, Time.fixedDeltaTime);
             });
             Trial("Obstruction", () =>
@@ -104,7 +107,7 @@ public static class ControlOwnershipChecks
             });
             Grab(a, footwell, wheel, -.42f);
             Require(!a.Held, "The lower steering rim is usable from the pedal position.");
-            return "Passed 6 exclusive handbrake grabs and takeovers (release, distance, obstruction, disable, reset, mode), " +
+            return "Passed driver-seat handbrake reach, 6 exclusive handbrake grabs and takeovers (release, distance, obstruction, disable, reset, mode), " +
                 "pedal button rejection and seat/footwell separation. Seat to accelerator/brake " +
                 $"{Distance(seat, accelerator):F3}/{Distance(seat, brake):F3} m, " +
                 $"footwell to wheel trigger {Distance(footwell, wheel):F3} m, reach {a.reach:F3} m.";

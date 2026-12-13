@@ -46,6 +46,8 @@ public sealed class KeyboardInteractor : MonoBehaviour
     {
         if (PlayerInteractor.IsSteeringWheel(target))
             return holding ? "A/D to steer  •  E to let go" : "E to grab";
+        if (target is PhysicalVehicleControl { kind: PhysicalVehicleControl.Kind.GearSelector } selector)
+            return selector.Value == 0 ? "E to shift to Reverse" : "E to shift to Drive";
         if (target is PhysicalVehicleControl { IsPedal: true })
             return holding ? "Step away to release" : "Step up to the pedal";
         return holding ? "Release E to let go" : "Hold E";

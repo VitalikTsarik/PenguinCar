@@ -20,13 +20,14 @@ public sealed class VehicleControlAggregator : MonoBehaviour, IDriver
         }
     }
 
-    PhysicalVehicleControl steering, accelerator, brake, handbrake;
+    PhysicalVehicleControl steering, accelerator, brake, handbrake, gearSelector;
 
     bool SandboxActive => isActiveAndEnabled && !physicalMode && sandbox && sandbox.isActiveAndEnabled;
     public float Steering => SandboxActive ? sandbox.Steering : Read(steering);
-    public float Accelerator => SandboxActive ? sandbox.Accelerator : Read(accelerator);
+    public bool ReverseGear => gearSelector && gearSelector.Value > .5f;
+    public float Accelerator => SandboxActive ? sandbox.Accelerator : ReverseGear ? 0 : Read(accelerator);
     public float Brake => SandboxActive ? sandbox.Brake : Read(brake);
-    public float Reverse => SandboxActive ? sandbox.Reverse : 0;
+    public float Reverse => SandboxActive ? sandbox.Reverse : ReverseGear ? Read(accelerator) : 0;
     public bool Handbrake => SandboxActive ? sandbox.Handbrake : Read(handbrake) > .5f;
     public bool ResetPressed => sandbox && sandbox.isActiveAndEnabled && sandbox.ResetPressed;
 
@@ -49,6 +50,7 @@ public sealed class VehicleControlAggregator : MonoBehaviour, IDriver
                 case PhysicalVehicleControl.Kind.Accelerator: accelerator = control; break;
                 case PhysicalVehicleControl.Kind.Brake: brake = control; break;
                 case PhysicalVehicleControl.Kind.Handbrake: handbrake = control; break;
+                case PhysicalVehicleControl.Kind.GearSelector: gearSelector = control; break;
             }
         }
     }
@@ -75,6 +77,7 @@ public sealed class VehicleControlAggregator : MonoBehaviour, IDriver
     public void OnVehicleReset()
     {
         ReleaseControls();
+        if (gearSelector) gearSelector.SetReverseGear(false);
         if (sandbox) sandbox.OnVehicleReset();
     }
 
